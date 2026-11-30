@@ -31,23 +31,32 @@
 #include <vdb/manager.h>
 #endif
 
-#ifndef _h_vdb_cursor_
-#include <vdb/cursor.h>
-#endif
+struct parallel_writer_t;
+typedef struct parallel_writer_t* p_parallel_writer_t;
 
-typedef struct writer_t {
-    VCursor * cur;
-    uint32_t quality_idx;
-    uint32_t filter_idx;
-} writer_t;
-typedef writer_t* p_writer_t;
+rc_t parallel_writer_init( p_parallel_writer_t *writer, VDBManager * mgr, const char * dst );
+rc_t parallel_writer_destroy( p_parallel_writer_t writer );
 
-rc_t writer_init( p_writer_t writer, VDBManager * mgr, const char * dst );
-
-rc_t writer_write( p_writer_t writer, int64_t row_id,
+rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
                    uint8_t * quality, uint32_t quality_len,
                    uint8_t * filter, uint32_t filter_len );
 
-rc_t writer_destroy( p_writer_t writer );
+/***************************************************************************/
+
+struct serial_writer_t;
+typedef struct serial_writer_t* p_serial_writer_t;
+
+rc_t serial_writer_init( p_serial_writer_t *writer, VDBManager * mgr, const char * dst );
+rc_t serial_writer_destroy( p_serial_writer_t writer );
+
+/***************************************************************************/
+
+struct col_writer_t;
+typedef struct col_writer_t* p_col_writer_t;
+
+rc_t col_writer_init( p_col_writer_t *writer, p_serial_writer_t sw, const char * column );
+rc_t col_writer_destroy( p_col_writer_t writer );
+rc_t col_writer_write( p_col_writer_t writer, int64_t row_id, uint8_t * data, uint32_t len );
+
 
 #endif

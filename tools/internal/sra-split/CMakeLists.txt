@@ -24,6 +24,7 @@
 
 set( SRC
 	sra-split
+	splitter
 	reader
 	writer
 	err_msg

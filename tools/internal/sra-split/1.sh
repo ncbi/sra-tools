@@ -3,8 +3,31 @@
 ACC="SRR25616912"
 SRC="/mnt/data/SRA/ACC/TABLES_flat/$ACC"
 DST="SRR25616912.sra.vdbcache"
+DST_DIR="$DST.dir"
 TOOL="$HOME/ncbi-outdir/sra-tools/linux/gcc/x86_64/dbg/bin/sra-split"
+ORG_QUALITY="qual.org"
+CACHE_QUALITY="qual.cached"
+ORG_FILTER="filter.org"
+CACHE_FILTER="filter.cached"
 
-rm -rf $DST
-$TOOL --src $SRC --dst $DST
-vdb-dump $DST -r
+make clean
+make
+
+#remove previous output
+rm -rf $DST $DST_DIR $ORG_QUALITY $CACHE_QUALITY $ORG_FILTER $CACHE_FILTER
+
+#perform the sra-split...
+$TOOL --src $SRC --dst $DST_DIR
+
+#convert output into single file
+kar -d $DST_DIR -c $DST
+
+#remove temp. output-dir
+rm -rf $DST_DIR
+
+vdb-dump $SRC -C QUALITY -f tab > $ORG_QUALITY
+vdb-dump $DST -C QUALITY_CACHE -f tab > $CACHE_QUALITY
+diff -qs $ORG_QUALITY $CACHE_QUALITY
+vdb-dump $SRC -C READ_FILTER -f tab -n > $ORG_FILTER
+vdb-dump $DST -C READ_FILTER_CACHE -f tab > $CACHE_FILTER
+diff -qs $ORG_FILTER $CACHE_FILTER

@@ -24,10 +24,6 @@
  *
  */
 
-#ifndef _h_kfs_directory_
-#include "kfs/directory.h"
-#endif
-
 #ifndef _h_klib_out_
 #include <klib/out.h>
 #endif
@@ -36,8 +32,7 @@
 #include <kapp/main.h>
 #endif
 
-#include "reader.h"
-#include "writer.h"
+#include "splitter.h"
 #include "err_msg.h"
 
 #define OPTION_SRC "src"
@@ -99,73 +94,6 @@ static const char* get_str_option( const Args *args, const char *name ) {
     return res;
 }
 
-static rc_t copy_loop( p_reader_t reader, p_writer_t writer ) {
-    rc_t rc = 0;
-    KOutMsg( "first %lu, count %lu\n", reader -> first, reader -> count );
-    while ( 0 == rc && ! reader_done( reader ) ) {
-        uint8_t * quality;
-        uint32_t quality_len;
-        rc = reader_get_quality( reader, &quality, &quality_len );
-        if ( 0 == rc ) {
-            uint8_t * filter;
-            uint32_t filter_len;
-            rc = reader_get_filter( reader, &filter, &filter_len );
-            if ( 0 == rc ) {
-                int64_t row_id = reader_get_row_id( reader );
-                rc = writer_write( writer, row_id, quality, quality_len, filter, filter_len );
-                if ( 0 == rc ) {
-                    reader_next( reader );
-                }
-            }
-        }
-    }
-    return rc;
-}
-
-static rc_t perform_copy( const char * src, const char * dst ) {
-    KDirectory * dir;
-    VDBManager * mgr;
-    reader_t reader;
-    writer_t writer;
-    rc_t rc = KOutMsg( "src : %s\n", src );
-    if ( 0 != rc ) return rc;
-    rc = KOutMsg( "dst : %s\n", dst );
-    if ( 0 != rc ) return rc;
-    rc = KDirectoryNativeDir( &dir );
-    if ( 0 != rc ) {
-        ErrMsg( "KDirectoryNativeDir() -> %R", rc );
-        return rc;
-    }
-    rc = VDBManagerMakeUpdate( &mgr, dir );
-    if ( 0 != rc ) {
-        ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
-        KDirectoryRelease( dir );
-        return rc;
-    }
-    rc = reader_init( &reader, mgr, src );
-    if ( 0 != rc ) {
-        VDBManagerRelease( mgr );
-        KDirectoryRelease( dir );
-        return rc;
-    }
-    rc = writer_init( &writer, mgr, dst );
-    if ( 0 != rc ) {
-        reader_destroy( &reader );
-        VDBManagerRelease( mgr );
-        KDirectoryRelease( dir );
-        return rc;
-    }
-    /* ==================================== */
-    rc = copy_loop( &reader, &writer );
-    /* ==================================== */
-    writer_destroy( &writer );
-    reader_destroy( &reader );
-    VDBManagerRelease( mgr );
-    KDirectoryRelease( dir );
-    KOutMsg( "Done.\n" );
-    return rc;
-}
-
 /***************************************************************************
  *    Main:
  ***************************************************************************/
@@ -185,7 +113,7 @@ MAIN_DECL( argc, argv )
     } else {
         const char * src = get_str_option( args, OPTION_SRC );
         const char * dst = get_str_option( args, OPTION_DST );
-        rc = perform_copy( src, dst );
+        rc = split_serial( src, dst );
         ArgsWhack ( args );
     }
     return VDB_TERMINATE( rc );

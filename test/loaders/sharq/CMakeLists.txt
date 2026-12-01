@@ -359,6 +359,8 @@ if( SINGLE_CONFIG )
         endif()
         SharqTest_Error(018.cloud.badbucket.gcs 1 ${GS_ERROR} "gs://notabucket/notafile")
 
+        SharqTest(019.readname_format_change 1 "${IN}019.fastq") # error out when readname format changes mid-file
+
         # more tests in asm-trace
 
     endif()

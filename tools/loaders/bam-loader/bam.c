@@ -52,11 +52,10 @@
 #include <ctype.h>
 #include <math.h>
 #include <assert.h>
-#if 1
+
 /*_DEBUGGING*/
 #include <stdio.h>
 #include <os-native.h>
-#endif
 
 #include <endian.h>
 #include <byteswap.h>
@@ -345,8 +344,6 @@ static rc_t BGZFileInit(BGZFile *const self, RawFile_vt *const vt)
         (void (*)(void *))BGZFileWhack
     };
 
-    *vt = my_vt;
-
     i = inflateInit2(&self->zs, MAX_WBITS + 16); /* max + enable gzip headers */
     switch (i) {
     case Z_OK:
@@ -356,6 +353,8 @@ static rc_t BGZFileInit(BGZFile *const self, RawFile_vt *const vt)
     default:
         return RC(rcAlign, rcFile, rcConstructing, rcNoObj, rcUnexpected);
     }
+
+    *vt = my_vt;
 
     return 0;
 }
@@ -390,10 +389,7 @@ static int64_t OptTag_sort(void const *A, void const *B, void *ctx)
 
     if ( diff != 0 )
         return diff;
-    else if ( a < b )
-        return -1;
-    else
-        return a > b;
+    return a < b ? -1 : 1;
 }
 
 /* find the first occurence of tag OR if tag doesn't exist, where it should have been. */
@@ -442,6 +438,16 @@ static struct offset_size_s const *getTag(BAM_Alignment const *const self,
     unsigned const fnd = tag_search(self, tag);
     unsigned const run = tag_count(self, tag, fnd);
     return run > 0 ? &self->extra[fnd + Modulus(which, run)] : NULL;
+}
+
+static void removeTag(BAM_Alignment *const self, struct offset_size_s *const tagInfo)
+{
+    unsigned const i = tagInfo - &self->extra[0];
+    unsigned const n = self->numExtra - (i + 1);
+    assert(tagInfo >= &self->extra[0] && tagInfo < &self->extra[self->numExtra]);
+    if (n > 0)
+        memmove(tagInfo, tagInfo + 1, n * sizeof(*tagInfo));
+    self->numExtra -= 1;
 }
 
 /** MARK: named optional field convenience accessors **/
@@ -1510,6 +1516,22 @@ rc_t BAM_FileRelease(const BAM_File *cself) {
     return 0;
 }
 
+void BAM_FileSetFlagCounter(const BAM_File *cself, void *flagCounter) {
+    BAM_File *self = (BAM_File *)cself;
+
+    if (cself != NULL) {
+        self->flagCounter = flagCounter;
+    }
+}
+
+/** Get the content type.
+ * - Parameter self the file object.
+ * - Returns a string describing the content type: "SAM" or "BAM".
+ */
+char const *BAM_FileType(BAM_File const *const self) {
+    return self->isSAM ? "SAM" : "BAM";
+}
+
 /* MARK: BAM File positioning */
 
 float BAM_FileGetProportionalPosition(const BAM_File *self)
@@ -1520,6 +1542,10 @@ float BAM_FileGetProportionalPosition(const BAM_File *self)
 rc_t BAM_FileGetPosition(const BAM_File *self, BAM_FilePosition *pos) {
     *pos = (self->fpos_cur << 16) | self->bufCurrent;
     return 0;
+}
+
+int64_t BAM_FileRawPosition(BAM_File const *self) {
+    return self ? self->vt.FileGetPos(&self->file) : -1;
 }
 
 static void BAM_FileAdvance(BAM_File *const self, unsigned distance)
@@ -1661,7 +1687,7 @@ static rc_t ParseOptData(BAM_Alignment *const self, unsigned const maxsize,
 static unsigned BAM_AlignmentSetOffsets(BAM_Alignment *const self)
 {
     unsigned const nameLen = getReadNameLength(self);
-    unsigned const cigCnt  = getCigarCount(self);
+    unsigned const cigCnt  = (self->cigarOps = getCigarCount(self)); /* Uses the original correctly */
     unsigned const readLen = getReadLen(self);
     unsigned const cigar   = (unsigned)BAM_ALIGNMENT_MIN_SIZE + nameLen;
     unsigned const seq     = cigar + 4 * cigCnt;
@@ -1689,7 +1715,7 @@ static void BAM_AlignmentDebugPrint(BAM_Alignment const *const self)
                                                 "}\n",
                                                 (unsigned)self->datasize,
                                                 (unsigned)getReadNameLength(self),
-                                                (unsigned)getCigarCount(self),
+                                                (unsigned)self->cigarOps,
                                                 (unsigned)getReadLen(self),
                                                 (unsigned)self->numExtra));
 }
@@ -1712,6 +1738,32 @@ static bool BAM_AlignmentInit(BAM_Alignment *const self, unsigned const maxsize,
             rc_t const rc = ParseOptData(self, maxsize, xtra, datasize);
 
             if (rc == 0) {
+                if (BAM_ALIGNMENT_MAX_EXTRA(maxsize) > 0) {
+                    /* Handle long CIGAR kludge:
+                     * If tag CG is present and the first CIGAR operation clips
+                     * the entire read, a BAM parsing library is expected to
+                     * update n_cigar_op and cigar with the real CIGAR stored in
+                     * the CG tag and remove the now-redundant CG tag.
+                     */
+                    struct offset_size_s *const CG = (struct offset_size_s *)getTag(self, OPT_TAG_CIGAR_extra, 0);
+                    uint32_t const *const cigarBase = (uint32_t const *)getCigarBase(self);
+                    uint32_t const kludged = getReadLen(self) << 4 | 4;
+
+                    if (CG && self->cigarOps > 0 && LE2HUI32(cigarBase) == kludged) {
+                        char const *const CG_data = (char const *)&self->data->raw[CG->offset];
+                        char const type = CG_data[2];
+                        if (type == 'B') {
+                            char const subtype = CG_data[3];
+                            if (subtype == 'I') {
+                                uint32_t const n_cigar_ops = LE2HUI32(&CG_data[4]);
+                                unsigned const new_cigar = &CG_data[8] - (char const *)&self->data->raw[0];
+                                self->cigar = new_cigar;
+                                self->cigarOps = n_cigar_ops;
+                                removeTag(self, CG);
+                            }
+                        }
+                    }
+                }
                 BAM_AlignmentDebugPrint(self);
                 return true;
             }
@@ -1750,7 +1802,7 @@ static bool BAM_AlignmentIsEmpty(BAM_Alignment const *const self)
         return false;
     if (getReadLen(self) != 0)
         return false;
-    if (getCigarCount(self) != 0)
+    if (self->cigarOps != 0)
         return false;
     return true;
 }
@@ -2068,6 +2120,11 @@ static rc_t read2(BAM_File *const self, BAM_Alignment **const rhs)
             (**rhs).fpos = fpos;
         if (rc != 0 && GetRCObject(rc) == rcRow && GetRCState(rc) == rcNotFound)
             self->eof = true;
+        if (rc == 0) {
+            ++self->recordId;
+            if (*rhs)
+                (**rhs).recordId = self->recordId;
+        }
         return rc;
     }
 
@@ -2076,6 +2133,9 @@ static rc_t read2(BAM_File *const self, BAM_Alignment **const rhs)
         (**rhs).fpos = fpos;
     if (rc == 0) {
         *rhs = self->nocopy;
+        ++self->recordId;
+        if (*rhs)
+            (**rhs).recordId = self->recordId;
         if (BAM_AlignmentIsEmpty(self->nocopy)) {
             rc = RC(rcAlign, rcFile, rcReading, rcRow, rcEmpty);
             LOGERR(klogWarn, rc, "BAM Record contains no alignment or sequence data");
@@ -2090,6 +2150,9 @@ static rc_t read2(BAM_File *const self, BAM_Alignment **const rhs)
         rc = BAM_FileReadCopy(self, rhs, true);
         if (*rhs)
             (**rhs).fpos = fpos;
+        ++self->recordId;
+        if (*rhs)
+            (**rhs).recordId = self->recordId;
     }
     else if ((int)GetRCObject(rc) == rcRow && GetRCState(rc) == rcInvalid) {
         BAM_AlignmentLogParseError(self->nocopy);
@@ -2097,36 +2160,42 @@ static rc_t read2(BAM_File *const self, BAM_Alignment **const rhs)
     return rc;
 }
 
+struct DeferRecordHeader {
+    uint64_t recordId;
+    uint32_t datasize;
+};
+
 static rc_t readDefer(BAM_File *const self, BAM_Alignment **const rslt)
 {
-    uint32_t datasize = 0;
+    struct DeferRecordHeader hdr = {0,0};
     size_t nread = 0;
     rc_t rc = 0;
     void *buffer = self->buffer;
     void *storage = NULL;
     int numExtra;
-
-    rc = KFileReadAll(self->defer, self->deferPos, &datasize, 4, &nread);
+    
+    rc = KFileReadAll(self->defer, self->deferPos, &hdr, sizeof(hdr), &nread);
     if (rc) return rc;
     if (nread == 0) {
         KFileRelease(self->defer);
         self->defer = NULL;
         return SILENT_RC(rcAlign, rcFile, rcReading, rcRow, rcNotFound);
     }
-    assert(nread == 4);
-    if (datasize > 64u * 1024u) {
-        storage = buffer = malloc(datasize);
+    assert(nread == sizeof(hdr));
+    if (hdr.datasize > 64u * 1024u) {
+        storage = buffer = malloc(hdr.datasize);
         if (buffer == NULL)
             return RC(rcAlign, rcFile, rcReading, rcMemory, rcExhausted);
     }
-    rc = KFileReadAll(self->defer, self->deferPos + 4, buffer, datasize, &nread);
+    rc = KFileReadAll(self->defer, self->deferPos + sizeof(hdr), buffer, hdr.datasize, &nread);
     if (rc) return rc;
-    assert(nread == datasize);
-    self->deferPos += 4 + datasize;
+    assert(nread == hdr.datasize);
+    self->deferPos += sizeof(hdr) + hdr.datasize;
 
-    numExtra = BAM_AlignmentNumExtraFromData(datasize, buffer);
+    numExtra = BAM_AlignmentNumExtraFromData(hdr.datasize, buffer);
     assert(numExtra >= 0);
-    *rslt = BAM_FileMakeAlignment(self, datasize, buffer, numExtra, &rc);
+    *rslt = BAM_FileMakeAlignment(self, hdr.datasize, buffer, numExtra, &rc);
+    (*rslt)->recordId = hdr.recordId;
     if ((**rslt).storage == storage)
         storage = NULL; /* ownership was transfered */
     if (storage) free(storage);
@@ -2153,12 +2222,13 @@ static rc_t writeExactly(KFile *const f, uint64_t const pos, void const *const d
 static rc_t writeDefer(BAM_File *const self, BAM_Alignment const *const algn)
 {
     rc_t rc = 0;
+    struct DeferRecordHeader hdr = {algn->recordId, algn->datasize};
 
-    rc = writeExactly(self->defer, self->deferPos, &algn->datasize, 4);
+    rc = writeExactly(self->defer, self->deferPos, &hdr, sizeof(hdr));
     if (rc) return rc;
-    rc = writeExactly(self->defer, self->deferPos + 4, algn->data, algn->datasize);
+    rc = writeExactly(self->defer, self->deferPos + sizeof(hdr), algn->data, algn->datasize);
     if (rc) return rc;
-    self->deferPos += 4 + algn->datasize;
+    self->deferPos += sizeof(hdr) + algn->datasize;
     return 0;
 }
 
@@ -2185,6 +2255,10 @@ rc_t BAM_FileRead2(const BAM_File *cself, const BAM_Alignment **rhs)
             }
             return rc;
         }
+
+        if (self->flagCounter)
+            FLAG_Counter_add(self->flagCounter, getFlags(*rhs));
+
         if (self->defer && BAM_AlignmentShouldDefer(*rhs)) {
             rc_t const rc = writeDefer(self, *rhs);
             BAM_AlignmentRelease(*rhs);
@@ -2396,7 +2470,7 @@ rc_t BAM_AlignmentGetAlignmentDetail(
         return RC(rcAlign, rcFile, rcReading, rcSelf, rcNull);
 
     rlen = getReadLen(self);
-    ccnt = getCigarCount(self);
+    ccnt = self->cigarOps;
     gpos = getPosition(self);
 
     if (gpos < 0)
@@ -2480,7 +2554,7 @@ static
 unsigned ReferenceLengthFromCIGAR(const BAM_Alignment *self)
 {
     unsigned i;
-    unsigned n = getCigarCount(self);
+    unsigned n = self->cigarOps;
     unsigned y;
 
     for (i = 0, y = 0; i != n; ++i) {
@@ -2505,7 +2579,7 @@ unsigned ReferenceLengthFromCIGAR(const BAM_Alignment *self)
 static unsigned SequenceLengthFromCIGAR(const BAM_Alignment *self)
 {
     unsigned i;
-    unsigned n = getCigarCount(self);
+    unsigned n = self->cigarOps;
     unsigned y;
 
     for (i = 0, y = 0; i != n; ++i) {
@@ -2590,14 +2664,26 @@ rc_t BAM_AlignmentGetMapQuality(const BAM_Alignment *cself, uint8_t *rhs)
 
 rc_t BAM_AlignmentGetCigarCount(const BAM_Alignment *cself, unsigned *rhs)
 {
-    *rhs = getCigarCount(cself);
+    *rhs = cself->cigarOps;
+    return 0;
+}
+
+rc_t BAM_AlignmentCopyCigar(BAM_Alignment const *const cself, uint32_t const maxCount, uint32_t *const rslt, uint32_t *const count)
+{
+    unsigned const n = cself->cigarOps;
+    unsigned i;
+
+    for (i = 0; i < n && i < maxCount && rslt != NULL; ++i)
+        rslt[i] = BAM_AlignmentGetCigarElement(cself, i);
+    if (count)
+        *count = n;
     return 0;
 }
 
 rc_t BAM_AlignmentGetRawCigar(const BAM_Alignment *cself, uint32_t const *rslt[], uint32_t *length)
 {
     *rslt = getCigarBase(cself);
-    *length = getCigarCount(cself);
+    *length = cself->cigarOps;
     return 0;
 }
 
@@ -2605,7 +2691,7 @@ rc_t BAM_AlignmentGetCigar(const BAM_Alignment *cself, uint32_t i, BAMCigarType 
 {
     uint32_t x;
 
-    if (i >= getCigarCount(cself))
+    if (i >= cself->cigarOps)
         return RC(rcAlign, rcFile, rcReading, rcParam, rcInvalid);
 
     x = BAM_AlignmentGetCigarElement(cself, i);
@@ -2781,16 +2867,17 @@ static int FormatOptData(BAM_Alignment const *const self,
     int j;
 
     for (i = 0, offset = 0; i < self->numExtra; ++i) {
-        int type;
+        char const tag1 = base[offset++];
+        char const tag2 = base[offset++];
+        int const type = base[offset++];
         union { float f; uint32_t i; } fi;
 
         if (cur + 7 > maxsize)
             return -1;
         buffer[cur++] = '\t';
-        buffer[cur++] = base[offset++];
-        buffer[cur++] = base[offset++];
+        buffer[cur++] = tag1;
+        buffer[cur++] = tag2;
         buffer[cur++] = ':';
-        type = base[offset++];
 
         switch (type) {
             case dt_ASCII:      /* A */
@@ -2969,8 +3056,7 @@ static rc_t FormatSAM(BAM_Alignment const *self,
     unsigned j;
     int const refSeqId = getRefSeqId(self);
     int const refPos = getPosition(self);
-    unsigned const cigCount = getCigarCount(self);
-    uint32_t const *const cigar = getCigarBase(self);
+    unsigned const cigCount = self->cigarOps;
     int const mateRefSeqId = getMateRefSeqId(self);
     int const mateRefPos = getMatePos(self);
     unsigned const readlen = getReadLen(self);
@@ -2988,7 +3074,7 @@ static rc_t FormatSAM(BAM_Alignment const *self,
 
     if (cigCount > 0) {
         for (j = 0; j < cigCount; ++j) {
-            uint32_t const el = cigar[j];
+            uint32_t const el = BAM_AlignmentGetCigarElement(self, j);
             BAMCigarType const type = (BAMCigarType)(cigarChars[el & 0x0F]);
             unsigned const length = el >> 4;
 
@@ -3070,6 +3156,13 @@ static rc_t FormatSAMBuffer(BAM_Alignment const *self,
     return 0;
 }
 
+/** Get the record as SAM.
+ * - Parameter self the alignment record.
+ * - Parameter actsize pointer to recieve the actual size of the result.
+ * - Parameter maxsize the maximum number of bytes that can be placed into the result.
+ * - Parameter actsize pointer to recieve the result.
+ * - Returns 0 on success.
+ */
 rc_t BAM_AlignmentFormatSAM(BAM_Alignment const *self,
                                          size_t *const actSize,
                                          size_t const maxsize,
@@ -3534,7 +3627,7 @@ static unsigned GetCGCigar(BAM_Alignment const *self, unsigned const N, uint32_t
 {
     unsigned i;
     unsigned S;
-    unsigned n = getCigarCount(self);
+    unsigned n = self->cigarOps;
     unsigned seg[64];
     unsigned const segs = BAM_AlignmentParseCGTag(self, sizeof(seg)/sizeof(seg[0]), seg);
     unsigned const gaps = (segs - 1) >> 1;
@@ -3545,7 +3638,7 @@ static unsigned GetCGCigar(BAM_Alignment const *self, unsigned const N, uint32_t
     if (N < n + 2 * gaps)
         return RC(rcAlign, rcRow, rcReading, rcBuffer, rcInsufficient);
 
-    memmove(cigar, getCigarBase(self), n * 4);
+    BAM_AlignmentCopyCigar(self, n, cigar, NULL);
 
     if (n > 1)
         n = canonicalizeCIGAR(cigar, n); /* just in case */
@@ -3622,4 +3715,12 @@ rc_t BAM_AlignmentGetBarCode(BAM_Alignment const *self,
 
 float BAM_AlignmentGetProportionalPosition(BAM_Alignment const *self) {
     return self ? self->fpos : -1.0;
+}
+
+/** Get the record number in the file. This is the original record number even if the order was changed, e.g. it was a deferred secondary alignment.
+ * - Parameter self the record object.
+ * - Returns the record number.
+ */
+uint64_t BAM_AlignmentRecordNumber(BAM_Alignment const *self) {
+    return self ? self->recordId : 0;
 }

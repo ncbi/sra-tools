@@ -24,7 +24,7 @@
 
 if( NOT WIN32 )
 
-    ToolsRequired(bam-load)
+    ToolsRequired(bam-load samview)
     set ( BAM_LOAD  ${DIRTOTEST}/bam-load )
 
     TestHelpAndVersion( ${BAM_LOAD} )
@@ -44,6 +44,65 @@ if( NOT WIN32 )
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_1 PROPERTIES FIXTURES_REQUIRED BamTest )
+
+    add_test( NAME Test_BamLoader_fingerprint
+            COMMAND
+                sh test-fingerprint.sh ${DIRTOTEST} ${CMAKE_CURRENT_SOURCE_DIR}
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    # In theory, this test could depend on any of the tests that use the `test.sam` file.
+    set_tests_properties( Test_BamLoader_fingerprint PROPERTIES DEPENDS "Test_BamLoader_1" )
+
+    # VDB-6346 uses the test file from VDB-6397
+    add_test( NAME Test_BamLoader_VDB-6346
+            COMMAND
+                ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
+                ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
+                sh test_error_report.sh "${DIRTOTEST}" "VDB-6397"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    set_tests_properties( Test_BamLoader_VDB-6346 PROPERTIES FIXTURES_REQUIRED BamTest )
+
+    add_test( NAME Test_BamLoader_VDB-6343
+            COMMAND
+                ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
+                ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
+                sh test_error_report.sh "${DIRTOTEST}" "VDB-6343"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    set_tests_properties( Test_BamLoader_VDB-6343 PROPERTIES FIXTURES_REQUIRED BamTest )
+
+    # VDB-6344 uses the test file from VDB-6399
+    add_test( NAME Test_BamLoader_VDB-6344
+            COMMAND
+                ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
+                ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
+                sh test_error_report.sh "${DIRTOTEST}" "VDB-6399"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    set_tests_properties( Test_BamLoader_VDB-6344 PROPERTIES FIXTURES_REQUIRED BamTest )
+
+    # VDB-6345 uses the test file from VDB-6398
+    add_test( NAME Test_BamLoader_VDB-6345
+            COMMAND
+                ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
+                ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
+                sh test_error_report.sh "${DIRTOTEST}" "VDB-6398"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    set_tests_properties( Test_BamLoader_VDB-6345 PROPERTIES FIXTURES_REQUIRED BamTest )
+
+    add_test( NAME Test_BAM_Parsing_Long_CIGAR
+        COMMAND
+            sh -c "${DIRTOTEST}/samview SRA-14452.bam | diff - SRA-14452.sam"
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test( NAME Test_SAM_Parsing_Long_CIGAR
+        COMMAND
+            sh -c "${DIRTOTEST}/samview SRA-14452.sam | diff - SRA-14452.sam"
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
 
     #####################
     # min-batch-size option

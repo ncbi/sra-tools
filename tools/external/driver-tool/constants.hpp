@@ -47,11 +47,7 @@ namespace constants {
 /// @brief constants used for calling SRA Data Locator
 struct resolver {
     static constexpr char const *version() { return "130"; }
-#ifdef SDL_CGI
     static constexpr char const *url() { return SDL_CGI; }
-#else
-    static constexpr char const *url() { return "https://trace.ncbi.nlm.nih.gov/Traces/sdl/2/retrieve"; }
-#endif
 
     /// @brief the current unstable version of SDL response JSON
     ///
@@ -76,10 +72,9 @@ struct env_var {
         REMOTE_NEED_PMT,
         REMOTE_URL,
         REMOTE_VDBCACHE,
-        SIZE_URL,
-        SIZE_VDBCACHE,
         QUALITY_PREFERENCE,
         PARAMETER_BITS,
+        REMOTE_FOR_CLOUD,
         END_ENUM
     };
     
@@ -97,10 +92,9 @@ struct env_var {
             ENV_VAR_REMOTE_NEED_PMT,
             ENV_VAR_REMOTE_URL,
             ENV_VAR_REMOTE_VDBCACHE,
-            ENV_VAR_SIZE_URL,
-            ENV_VAR_SIZE_VDBCACHE,
             ENV_VAR_QUALITY_PREFERENCE,
             ENV_VAR_PARAMETER_BITS,
+            ENV_VAR_REMOTE_CLOUD_INFO,
         };
         return value;
     }

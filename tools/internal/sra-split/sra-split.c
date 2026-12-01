@@ -114,6 +114,12 @@ MAIN_DECL( argc, argv )
         const char * src = get_str_option( args, OPTION_SRC );
         const char * dst = get_str_option( args, OPTION_DST );
         rc = split_serial( src, dst );
+        if ( 0 == rc ) {
+            rc = remove_column( src, "ORIGINAL_QUALITY" );
+            if ( 0 == rc ) {
+                rc = enter_history_entry( src );
+            }
+        }
         ArgsWhack ( args );
     }
     return VDB_TERMINATE( rc );

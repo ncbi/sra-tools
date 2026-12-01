@@ -33,5 +33,7 @@
 
 rc_t split_parallel( const char * src, const char * dst );
 rc_t split_serial( const char * src, const char * dst );
+rc_t remove_column( const char * src, const char * column );
+rc_t enter_history_entry( const char * src );
 
 #endif

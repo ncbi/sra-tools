@@ -34,7 +34,7 @@ if ( ${OS} STREQUAL "linux"  )
         TestHelpAndVersion( ${COPYCAT} )
 
         # other standard options
-        add_test ( NAME Test_Copycat-Standard COMMAND ${EXECANDGREP} "${COPYCAT} SRR496123 -L debug" "requesting guard size" )
+        add_test ( NAME Test_Copycat-Standard COMMAND ${EXECANDGREP} "${COPYCAT} notthere nothere -L debug" "debug: path not found" )
 
         set( SRC_DIR ${CMAKE_SOURCE_DIR}/tools/internal/copycat)
         set( KFF_SRC

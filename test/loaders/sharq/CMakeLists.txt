@@ -146,11 +146,11 @@ if( SINGLE_CONFIG )
 
         set ( SHARQ  ${DIRTOTEST}/sharq )
 
-        TestHelpAndVersion( ${SHARQ} )
+        TestHelpAndVersion( ${SHARQ} "Print this help message and exit" )
 
         # other standard options
         add_test ( NAME Test_sharq-Standard
-        COMMAND ${EXECANDGREP} "${SHARQ} -L debug" "something that is currently not there" )
+        COMMAND ${EXECANDGREP} "${SHARQ} --log-level trace ${CMAKE_CURRENT_SOURCE_DIR}/input/001.R1.fastq --debug" "\\[debug\\] parsing time:" )
 
         macro(SharqTestImpl TestName Result TestParams SharqBinary CaseId)
             add_test(

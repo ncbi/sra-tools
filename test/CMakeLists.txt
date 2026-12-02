@@ -37,11 +37,18 @@ endif()
 # testing helper
 set( EXECANDGREP ${CMAKE_SOURCE_DIR}/test/execandgrep.sh )
 
-macro( TestHelpAndVersion ToolPath )
+macro( TestHelpAndVersion ToolPath ) # optional HelpText
+
+    if(NOT ${ARGC} GREATER 1)
+        set(HELP_TEXT "Output brief explanation")
+    else()
+        set(HELP_TEXT "${ARGV1}" )
+	endif()
+
     get_filename_component( Tool ${ToolPath} NAME_WE )
 	# help
-	add_test ( NAME Test_${Tool}-h COMMAND ${EXECANDGREP} "${ToolPath} -h" "Output brief explanation" )
-	add_test ( NAME Test_${Tool}-help COMMAND ${EXECANDGREP} "${ToolPath} --help" "Output brief explanation" )
+	add_test ( NAME Test_${Tool}-h COMMAND ${EXECANDGREP} "${ToolPath} -h" ${HELP_TEXT} )
+	add_test ( NAME Test_${Tool}-help COMMAND ${EXECANDGREP} "${ToolPath} --help" ${HELP_TEXT} )
 
     # version
     add_test ( NAME Test_${Tool}-V COMMAND ${EXECANDGREP} "${ToolPath} -V" ${VERSION} )

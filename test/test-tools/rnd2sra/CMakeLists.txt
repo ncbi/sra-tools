@@ -28,6 +28,8 @@ if( NOT WIN32 )
 
     ToolsRequired( rnd2sra fasterq-dump vdb-dump )
 
+    TestHelpAndVersion( ${DIRTOTEST}/rnd2sra )
+
     add_test( NAME test-vdb-6378
             COMMAND sh test-vdb-6378.sh "${BINDIR}"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )

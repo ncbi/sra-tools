@@ -24,6 +24,7 @@
 
 set( SRC
 	sra-split
+	tool
 	splitter
 	reader
 	writer

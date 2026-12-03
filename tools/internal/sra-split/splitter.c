@@ -25,7 +25,7 @@
  */
 #include "splitter.h"
 
-#include "kfs/directory.h"
+#include "kfc/defs.h"
 #include "vdb/database.h"
 #include "vdb/manager.h"
 #include "vdb/table.h"
@@ -41,47 +41,42 @@
 #include "err_msg.h"
 
 typedef struct parallel_splitter_t {
-    KDirectory * dir;
-    VDBManager * mgr;
     p_parallel_reader_t reader;
     p_parallel_writer_t writer;
 
 } parallel_splitter_t;
 typedef struct parallel_splitter_t* p_parallel_splitter_t;
 
-static rc_t parallel_splitter_init( p_parallel_splitter_t *splitter, const char * src, const char * dst ){
+static rc_t parallel_splitter_destroy( p_parallel_splitter_t self ){
+    rc_t rc = 0;
+    if ( NULL != self ) {
+        destroy_parallel_writer( self -> writer );
+        destroy_parallel_reader( self -> reader );
+        free( self );
+    }
+    return rc;
+}
+
+static rc_t make_parallel_splitter( p_parallel_splitter_t * self,
+                                    VDBManager * mgr,
+                                    const char * src,
+                                    const char * dst ){
     rc_t rc = 0;
     p_parallel_splitter_t o = NULL;
     o = calloc( 1, sizeof( parallel_splitter_t ) );
     if ( NULL == o ) {
         rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
     } else {
-        rc = KDirectoryNativeDir( &( o -> dir ) );
-        if ( 0 != rc ) {
-            ErrMsg( "KDirectoryNativeDir() -> %R", rc );
-        } else {
-            rc = VDBManagerMakeUpdate( &( o-> mgr ), o -> dir );
-            if ( 0 != rc ) {
-                ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
-            } else {
-                rc = parallel_reader_init( &( o -> reader ), o -> mgr, src );
-                if ( 0 == rc ) {
-                    rc = parallel_writer_init( &( o -> writer ), o -> mgr, dst );
-                }
-            }
+        rc = make_parallel_reader( &( o -> reader ), mgr, src );
+        if ( 0 == rc ) {
+            rc = make_parallel_writer( &( o -> writer ), mgr, dst );
         }
     }
     if ( 0 == rc ) {
-        *splitter = o;
+        *self = o;
     } else {
-       *splitter = NULL;
-        if ( NULL != o ) {
-            parallel_writer_destroy( o -> writer );
-            parallel_reader_destroy( o -> reader );
-            VDBManagerRelease( o -> mgr );
-            KDirectoryRelease( o -> dir );
-            free( o );
-        }
+       *self = NULL;
+        parallel_splitter_destroy( o );
     }
     return rc;
 }
@@ -98,7 +93,7 @@ static rc_t parallel_splitter_run( p_parallel_splitter_t splitter ) {
             rc = parallel_reader_get_filter( splitter -> reader, &filter, &filter_len );
             if ( 0 == rc ) {
                 int64_t row_id = parallel_reader_get_row_id( splitter -> reader );
-                rc = parallel_writer_write( splitter -> writer, row_id, quality, quality_len, filter, filter_len );
+                rc = write_parallel_writer( splitter -> writer, row_id, quality, quality_len, filter, filter_len );
                 if ( 0 == rc ) {
                     parallel_reader_next( splitter -> reader );
                 }
@@ -108,21 +103,9 @@ static rc_t parallel_splitter_run( p_parallel_splitter_t splitter ) {
     return rc;
 }
 
-static rc_t parallel_splitter_destroy( p_parallel_splitter_t splitter ){
-    rc_t rc = 0;
-    if ( NULL != splitter ) {
-        parallel_writer_destroy( splitter -> writer );
-        parallel_reader_destroy( splitter -> reader );
-        VDBManagerRelease( splitter -> mgr );
-        KDirectoryRelease( splitter -> dir );
-        free( splitter );
-    }
-    return rc;
-}
-
-rc_t split_parallel( const char * src, const char * dst ) {
+rc_t split_parallel( VDBManager * mgr, const char * src, const char * dst ) {
     p_parallel_splitter_t splitter;
-    rc_t rc = parallel_splitter_init( &splitter, src, dst );
+    rc_t rc = make_parallel_splitter( &splitter, mgr, src, dst );
     if ( 0 == rc ) {
         rc = parallel_splitter_run( splitter );
         parallel_splitter_destroy( splitter );
@@ -133,53 +116,40 @@ rc_t split_parallel( const char * src, const char * dst ) {
 /***************************************************************************/
 
 typedef struct serial_splitter_t {
-    KDirectory * dir;
-    VDBManager * mgr;
     p_serial_reader_t reader;
     p_serial_writer_t writer;
 
 } serial_splitter_t;
 typedef struct serial_splitter_t* p_serial_splitter_t;
 
-static rc_t serial_splitter_destroy( p_serial_splitter_t splitter ){
+static rc_t destroy_serial_splitter( p_serial_splitter_t self ){
     rc_t rc = 0;
-    if ( NULL != splitter ) {
-        serial_writer_destroy( splitter -> writer );
-        serial_reader_destroy( splitter -> reader );
-        VDBManagerRelease( splitter -> mgr );
-        KDirectoryRelease( splitter -> dir );
-        free( splitter );
+    if ( NULL != self ) {
+        rc = destroy_serial_writer( self -> writer );
+        if ( 0 == rc ) {
+            rc = destroy_serial_reader( self -> reader );
+        }
+        free( self );
     }
     return rc;
 }
 
-static rc_t serial_splitter_init( p_serial_splitter_t *splitter, const char * src, const char * dst ){
+static rc_t make_serial_splitter( p_serial_splitter_t *self, VDBManager * mgr, const char * src, const char * dst ) {
     rc_t rc = 0;
-    p_serial_splitter_t o = NULL;
-    o = calloc( 1, sizeof( serial_splitter_t ) );
+    p_serial_splitter_t o = calloc( 1, sizeof( serial_splitter_t ) );
     if ( NULL == o ) {
         rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
     } else {
-        rc = KDirectoryNativeDir( &( o -> dir ) );
-        if ( 0 != rc ) {
-            ErrMsg( "KDirectoryNativeDir() -> %R", rc );
-        } else {
-            rc = VDBManagerMakeUpdate( &( o-> mgr ), o -> dir );
-            if ( 0 != rc ) {
-                ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
-            } else {
-                rc = serial_reader_init( &( o -> reader ), o -> mgr, src );
-                if ( 0 == rc ) {
-                    rc = serial_writer_init( &( o -> writer ), o -> mgr, dst );
-                }
-            }
+        rc = make_serial_reader( &( o -> reader ), mgr, src );
+        if ( 0 == rc ) {
+            rc = make_serial_writer( &( o -> writer ), mgr, dst );
         }
     }
     if ( 0 == rc ) {
-        *splitter = o;
+        *self = o;
     } else {
-        *splitter = NULL;
-        serial_splitter_destroy( o );
+        *self = NULL;
+        destroy_serial_splitter( o );
     }
     return rc;
 }
@@ -192,7 +162,7 @@ static rc_t col_copy_loop( p_col_reader_t reader, p_col_writer_t writer ) {
         rc = col_reader_get( reader, &data, &len );
         if ( 0 == rc ) {
             int64_t row_id = col_reader_get_row_id( reader );
-            rc = col_writer_write( writer, row_id, data, len );
+            rc = write_col_writer( writer, row_id, data, len );
             if ( 0 == rc ) {
                 col_reader_next( reader );
             }
@@ -203,63 +173,49 @@ static rc_t col_copy_loop( p_col_reader_t reader, p_col_writer_t writer ) {
 
 static rc_t copy_column( p_serial_splitter_t splitter, const char * src, const char * dst ) {
     p_col_reader_t col_reader;
-    rc_t rc = col_reader_init( &col_reader, splitter -> reader, src );
+    rc_t rc = make_col_reader( &col_reader, splitter -> reader, src );
     if ( 0 == rc ) {
         p_col_writer_t col_writer;
-        rc = col_writer_init( &col_writer, splitter -> writer, dst );
+        rc = make_col_writer( &col_writer, splitter -> writer, dst );
         if ( 0 == rc ) {
             rc = col_copy_loop( col_reader, col_writer );
-            col_writer_destroy( col_writer );
+            destroy_col_writer( col_writer );
         }
-        col_reader_destroy( col_reader );
+        destroy_col_reader( col_reader );
     }
     return rc;
 }
 
-rc_t split_serial( const char * src, const char * dst ) {
+rc_t split_serial( VDBManager * mgr, const char * src, const char * dst ) {
     p_serial_splitter_t splitter;
-    rc_t rc = serial_splitter_init( &splitter, src, dst );
+    rc_t rc = make_serial_splitter( &splitter, mgr, src, dst );
     if ( 0 == rc ) {
         rc = copy_column( splitter, "QUALITY", "QUALITY_CACHE" );
         if ( 0 == rc ) {
             rc = copy_column( splitter, "READ_FILTER", "READ_FILTER_CACHE" );
         }
-        serial_splitter_destroy( splitter );
+        destroy_serial_splitter( splitter );
     }
     return rc;
 }
 
-rc_t remove_column( const char * src, const char * column ) {
-    KDirectory * dir;
-    rc_t rc = KDirectoryNativeDir( &dir );
+rc_t remove_column( VDBManager * mgr, const char * src, const char * column ) {
+    VDatabase * db;
+    rc_t rc = VDBManagerOpenDBUpdate( mgr, &db, NULL, "%s", src );
     if ( 0 != rc ) {
-        ErrMsg( "KDirectoryNativeDir() -> %R", rc );
+        ErrMsg( "VDBManagerOpenDBUpdate( %s ) -> %R", src, rc );
     } else {
-        VDBManager * mgr;
-        rc = VDBManagerMakeUpdate( &mgr, dir );
-        KDirectoryRelease( dir );
+        VTable * tbl;
+        rc = VDatabaseOpenTableUpdate( db, &tbl, "SEQUENCE" );
+        VDatabaseRelease( db );
         if ( 0 != rc ) {
-            ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
+            ErrMsg( "VDatabaseOpenTableUpdate( %s, SEQUENCE ) -> %R", src, rc );
         } else {
-            VDatabase * db;
-            rc = VDBManagerOpenDBUpdate( mgr, &db, NULL, "%s", src );
-            VDBManagerRelease( mgr );
+            rc = VTableDropColumn( tbl, column );
             if ( 0 != rc ) {
-                ErrMsg( "VDBManagerOpenDBUpdate( %s ) -> %R", src, rc );
-            } else {
-                VTable * tbl;
-                rc = VDatabaseOpenTableUpdate( db, &tbl, "SEQUENCE" );
-                VDatabaseRelease( db );
-                if ( 0 != rc ) {
-                    ErrMsg( "VDatabaseOpenTableUpdate( %s, SEQUENCE ) -> %R", src, rc );
-                } else {
-                    rc = VTableDropColumn( tbl, column );
-                    if ( 0 != rc ) {
-                        ErrMsg( "VTableDropColumn( %s ) -> %R", column, rc );
-                    }
-                    VTableRelease( tbl );
-                }
+                ErrMsg( "VTableDropColumn( %s ) -> %R", column, rc );
             }
+            VTableRelease( tbl );
         }
     }
     return rc;
@@ -363,40 +319,26 @@ static rc_t enter_history_node( KMetadata *meta ) {
     return rc;
 }
 
-rc_t enter_history_entry( const char * src ) {
-    KDirectory * dir;
-    rc_t rc = KDirectoryNativeDir( &dir );
+rc_t enter_history_entry( VDBManager * mgr, const char * src ) {
+    VDatabase * db;
+    rc_t rc = VDBManagerOpenDBUpdate( mgr, &db, NULL, "%s", src );
     if ( 0 != rc ) {
-        ErrMsg( "KDirectoryNativeDir() -> %R", rc );
+        ErrMsg( "VDBManagerOpenDBUpdate( %s ) -> %R", src, rc );
     } else {
-        VDBManager * mgr;
-        rc = VDBManagerMakeUpdate( &mgr, dir );
-        KDirectoryRelease( dir );
+        VTable * tbl;
+        rc = VDatabaseOpenTableUpdate( db, &tbl, "SEQUENCE" );
+        VDatabaseRelease( db );
         if ( 0 != rc ) {
-            ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
+            ErrMsg( "VDatabaseOpenTableUpdate( %s, SEQUENCE ) -> %R", src, rc );
         } else {
-            VDatabase * db;
-            rc = VDBManagerOpenDBUpdate( mgr, &db, NULL, "%s", src );
-            VDBManagerRelease( mgr );
+            KMetadata * meta;
+            rc = VTableOpenMetadataUpdate( tbl, &meta );
+            VTableRelease( tbl );
             if ( 0 != rc ) {
-                ErrMsg( "VDBManagerOpenDBUpdate( %s ) -> %R", src, rc );
+                ErrMsg( "VTableOpenMetadataUpdate( %s, SEQUENCE ) -> %R", src, rc );
             } else {
-                VTable * tbl;
-                rc = VDatabaseOpenTableUpdate( db, &tbl, "SEQUENCE" );
-                VDatabaseRelease( db );
-                if ( 0 != rc ) {
-                    ErrMsg( "VDatabaseOpenTableUpdate( %s, SEQUENCE ) -> %R", src, rc );
-                } else {
-                    KMetadata * meta;
-                    rc = VTableOpenMetadataUpdate( tbl, &meta );
-                    VTableRelease( tbl );
-                    if ( 0 != rc ) {
-                        ErrMsg( "VTableOpenMetadataUpdate( %s, SEQUENCE ) -> %R", src, rc );
-                    } else {
-                        rc = enter_history_node( meta );
-                        KMetadataRelease( meta );
-                    }
-                }
+                rc = enter_history_node( meta );
+                KMetadataRelease( meta );
             }
         }
     }

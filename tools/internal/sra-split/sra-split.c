@@ -32,7 +32,7 @@
 #include <kapp/main.h>
 #endif
 
-#include "splitter.h"
+#include "tool.h"
 #include "err_msg.h"
 
 #define OPTION_SRC "src"
@@ -113,12 +113,11 @@ MAIN_DECL( argc, argv )
     } else {
         const char * src = get_str_option( args, OPTION_SRC );
         const char * dst = get_str_option( args, OPTION_DST );
-        rc = split_serial( src, dst );
+        p_tool_t tool;
+        rc = make_tool( &tool, src, dst );
         if ( 0 == rc ) {
-            rc = remove_column( src, "ORIGINAL_QUALITY" );
-            if ( 0 == rc ) {
-                rc = enter_history_entry( src );
-            }
+            rc = run_tool( tool, true );
+            destroy_tool( tool );
         }
         ArgsWhack ( args );
     }

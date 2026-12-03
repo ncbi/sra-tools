@@ -34,10 +34,10 @@
 struct parallel_writer_t;
 typedef struct parallel_writer_t* p_parallel_writer_t;
 
-rc_t parallel_writer_init( p_parallel_writer_t *writer, VDBManager * mgr, const char * dst );
-rc_t parallel_writer_destroy( p_parallel_writer_t writer );
+rc_t make_parallel_writer( p_parallel_writer_t *self, VDBManager * mgr, const char * dst );
+rc_t destroy_parallel_writer( p_parallel_writer_t self );
 
-rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
+rc_t write_parallel_writer( p_parallel_writer_t self, int64_t row_id,
                    uint8_t * quality, uint32_t quality_len,
                    uint8_t * filter, uint32_t filter_len );
 
@@ -46,17 +46,17 @@ rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
 struct serial_writer_t;
 typedef struct serial_writer_t* p_serial_writer_t;
 
-rc_t serial_writer_init( p_serial_writer_t *writer, VDBManager * mgr, const char * dst );
-rc_t serial_writer_destroy( p_serial_writer_t writer );
+rc_t make_serial_writer( p_serial_writer_t *self, VDBManager * mgr, const char * dst );
+rc_t destroy_serial_writer( p_serial_writer_t self );
 
 /***************************************************************************/
 
 struct col_writer_t;
 typedef struct col_writer_t* p_col_writer_t;
 
-rc_t col_writer_init( p_col_writer_t *writer, p_serial_writer_t sw, const char * column );
-rc_t col_writer_destroy( p_col_writer_t writer );
-rc_t col_writer_write( p_col_writer_t writer, int64_t row_id, uint8_t * data, uint32_t len );
+rc_t make_col_writer( p_col_writer_t *self, p_serial_writer_t sw, const char * column );
+rc_t destroy_col_writer( p_col_writer_t self );
+rc_t write_col_writer( p_col_writer_t self, int64_t row_id, uint8_t * data, uint32_t len );
 
 
 #endif

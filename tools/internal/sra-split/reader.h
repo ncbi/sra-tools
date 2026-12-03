@@ -35,33 +35,33 @@
 struct parallel_reader_t;
 typedef struct parallel_reader_t* p_parallel_reader_t;
 
-rc_t parallel_reader_init( p_parallel_reader_t *reader, VDBManager * mgr, const char * src );
-rc_t parallel_reader_destroy( p_parallel_reader_t reader );
-bool parallel_reader_done( p_parallel_reader_t reader );
-rc_t parallel_reader_get_quality( p_parallel_reader_t reader, uint8_t ** data, uint32_t * len );
-rc_t parallel_reader_get_filter( p_parallel_reader_t reader, uint8_t ** data, uint32_t * len );
-int64_t parallel_reader_get_row_id( p_parallel_reader_t reader );
-void parallel_reader_next( p_parallel_reader_t reader );
+rc_t make_parallel_reader( p_parallel_reader_t *self, VDBManager * mgr, const char * src );
+rc_t destroy_parallel_reader( p_parallel_reader_t self );
+bool parallel_reader_done( p_parallel_reader_t self );
+rc_t parallel_reader_get_quality( p_parallel_reader_t self, uint8_t ** data, uint32_t * len );
+rc_t parallel_reader_get_filter( p_parallel_reader_t self, uint8_t ** data, uint32_t * len );
+int64_t parallel_reader_get_row_id( p_parallel_reader_t self );
+void parallel_reader_next( p_parallel_reader_t self );
 
 /***************************************************************************/
 
 struct serial_reader_t;
 typedef struct serial_reader_t* p_serial_reader_t;
 
-rc_t serial_reader_init( p_serial_reader_t *reader, VDBManager * mgr, const char * src );
-rc_t serial_reader_destroy( p_serial_reader_t reader );
+rc_t make_serial_reader( p_serial_reader_t *self, VDBManager * mgr, const char * src );
+rc_t destroy_serial_reader( p_serial_reader_t self );
 
 /***************************************************************************/
 
 struct col_reader_t;
 typedef struct col_reader_t* p_col_reader_t;
 
-rc_t col_reader_init( p_col_reader_t * reader, p_serial_reader_t sr, const char * column );
-rc_t col_reader_destroy( p_col_reader_t reader );
-bool col_reader_done( p_col_reader_t reader );
-rc_t col_reader_get( p_col_reader_t reader, uint8_t ** data, uint32_t * len );
-int64_t col_reader_get_row_id( p_col_reader_t reader );
-void col_reader_next( p_col_reader_t reader );
+rc_t make_col_reader( p_col_reader_t * self, p_serial_reader_t sr, const char * column );
+rc_t destroy_col_reader( p_col_reader_t self );
+bool col_reader_done( p_col_reader_t self );
+rc_t col_reader_get( p_col_reader_t self, uint8_t ** data, uint32_t * len );
+int64_t col_reader_get_row_id( p_col_reader_t self );
+void col_reader_next( p_col_reader_t self );
 
 
 #endif

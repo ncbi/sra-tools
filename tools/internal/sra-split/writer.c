@@ -96,21 +96,21 @@ static rc_t make_table( VDatabase * db, VTable ** tbl, const char * dst ) {
     return rc;
 }
 
-static rc_t make_cursor( VTable *tbl, p_parallel_writer_t writer, const char * dst ) {
-    rc_t rc = VTableCreateCursorWrite( tbl, &( writer -> cur ), kcmInsert );
+static rc_t make_cursor( VTable *tbl, p_parallel_writer_t self, const char * dst ) {
+    rc_t rc = VTableCreateCursorWrite( tbl, &( self -> cur ), kcmInsert );
     VTableRelease( tbl );
     if ( 0 != rc ) {
         ErrMsg( "VTableCreateCursorWrite( %s ) -> %R", dst, rc );
     } else {
-        rc = VCursorAddColumn( writer -> cur, &( writer -> quality_idx ), "QUALITY_CACHE" );
+        rc = VCursorAddColumn( self -> cur, &( self -> quality_idx ), "QUALITY_CACHE" );
         if ( 0 != rc ) {
             ErrMsg( "VCursorAddColumn( QUALITY_CACHE ) -> %R", rc );
         } else {
-            rc = VCursorAddColumn( writer -> cur, &( writer -> filter_idx ), "READ_FILTER_CACHE" );
+            rc = VCursorAddColumn( self -> cur, &( self -> filter_idx ), "READ_FILTER_CACHE" );
             if ( 0 != rc ) {
                 ErrMsg( "VCursorAddColumn( READ_FILTER_CACHE ) -> %R", rc );
             } else {
-                rc = VCursorOpen( writer -> cur );
+                rc = VCursorOpen( self -> cur );
                 if ( 0 != rc ) {
                     ErrMsg( "VCursorOpen( %s ) -> %R", dst, rc );
                 }
@@ -120,7 +120,7 @@ static rc_t make_cursor( VTable *tbl, p_parallel_writer_t writer, const char * d
     return rc;
 }
 
-rc_t parallel_writer_init( p_parallel_writer_t *writer, VDBManager * mgr, const char * dst ) {
+rc_t make_parallel_writer( p_parallel_writer_t *self, VDBManager * mgr, const char * dst ) {
     rc_t rc = 0;
     p_parallel_writer_t o = NULL;
     o = calloc( 1, sizeof( parallel_writer_t ) );
@@ -142,26 +142,23 @@ rc_t parallel_writer_init( p_parallel_writer_t *writer, VDBManager * mgr, const 
         }
     }
     if ( 0 == rc ) {
-        *writer = o;
+        *self = o;
     } else {
-        *writer = NULL;
-        if ( NULL != o ) {
-            VCursorRelease( o -> cur );
-            free( o );
-        }
+        *self = NULL;
+        destroy_parallel_writer( o );
     }
     return rc;
 }
 
-rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
+rc_t write_parallel_writer( p_parallel_writer_t self, int64_t row_id,
                    uint8_t * quality, uint32_t quality_len,
                    uint8_t * filter, uint32_t filter_len ) {
-    rc_t rc = VCursorOpenRow( writer -> cur );
+    rc_t rc = VCursorOpenRow( self -> cur );
     if ( 0 != rc ) {
         ErrMsg( "VCursorOpenRow( #%ld ) -> %R", row_id, rc );
     } else {
-        rc = VCursorWrite( writer -> cur,
-                           writer -> quality_idx,
+        rc = VCursorWrite( self -> cur,
+                           self -> quality_idx,
                            8, /* elem bits */
                            quality,
                            0, /* bit-offset */
@@ -169,8 +166,8 @@ rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
         if ( 0 != rc ) {
             ErrMsg( "VCursorWrite( #%ld QUALITY_CACHE ) -> %R", row_id, rc );
         } else {
-            rc = VCursorWrite( writer -> cur,
-                               writer -> filter_idx,
+            rc = VCursorWrite( self -> cur,
+                               self -> filter_idx,
                                8, /* elem bits */
                                filter,
                                0, /* bit-offset */
@@ -178,11 +175,11 @@ rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
             if ( 0 != rc ) {
                 ErrMsg( "VCursorWrite( #%ld READ_FILTER_CACHE ) -> %R", row_id, rc );
             } else {
-                rc = VCursorCommitRow( writer -> cur );
+                rc = VCursorCommitRow( self -> cur );
                 if ( 0 != rc ) {
                     ErrMsg( "VCursorCommitRow() #%ld ) -> %R", row_id, rc );
                 } else {
-                    rc = VCursorCloseRow( writer -> cur );
+                    rc = VCursorCloseRow( self -> cur );
                     if ( 0 != rc ) {
                         ErrMsg( "VCursorCloseRow() #%ld ) -> %R", row_id, rc );
                     }
@@ -193,21 +190,21 @@ rc_t parallel_writer_write( p_parallel_writer_t writer, int64_t row_id,
     return rc;
 }
 
-rc_t parallel_writer_destroy( p_parallel_writer_t writer ) {
+rc_t destroy_parallel_writer( p_parallel_writer_t self ) {
     rc_t rc = 0;
-    if ( NULL != writer ) {
-        if ( NULL != writer -> cur ) {
-            rc = VCursorCommit( writer -> cur );
+    if ( NULL != self ) {
+        if ( NULL != self -> cur ) {
+            rc = VCursorCommit( self -> cur );
             if ( 0 != rc ) {
                 ErrMsg( "VCursorCommit() -> %R", rc );
             } else {
-                rc = VCursorRelease( writer -> cur );
+                rc = VCursorRelease( self -> cur );
                 if ( 0 != rc ) {
                     ErrMsg( "VCursorRelease() -> %R", rc );
                 }
             }
         }
-        free( writer );
+        free( self );
     }
     return rc;
 }
@@ -218,10 +215,9 @@ typedef struct serial_writer_t {
     VTable * tbl;
 } serial_writer_t;
 
-rc_t serial_writer_init( p_serial_writer_t *writer, VDBManager * mgr, const char * dst ) {
+rc_t make_serial_writer( p_serial_writer_t *self, VDBManager * mgr, const char * dst ) {
     rc_t rc = 0;
-    p_serial_writer_t o = NULL;
-    o = calloc( 1, sizeof( serial_writer_t ) );
+    p_serial_writer_t o = calloc( 1, sizeof( serial_writer_t ) );
     if ( NULL == o ) {
         rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
     } else {
@@ -236,22 +232,19 @@ rc_t serial_writer_init( p_serial_writer_t *writer, VDBManager * mgr, const char
         }
     }
     if ( 0 == rc ) {
-        *writer = o;
+        *self = o;
     } else {
-        *writer = NULL;
-        if ( NULL != o ) {
-            VTableRelease( o -> tbl );
-            free( o );
-        }
+        *self = NULL;
+        destroy_serial_writer( o );
     }
     return rc;
 }
 
-rc_t serial_writer_destroy( p_serial_writer_t writer ) {
+rc_t destroy_serial_writer( p_serial_writer_t self ) {
     rc_t rc = 0;
-    if ( NULL != writer ) {
-        rc = VTableRelease( writer -> tbl );
-        free( writer );
+    if ( NULL != self ) {
+        rc = VTableRelease( self -> tbl );
+        free( self );
     }
     return rc;
 }
@@ -263,7 +256,7 @@ typedef struct col_writer_t {
     uint32_t idx;
 } col_writer_t;
 
-rc_t col_writer_init( p_col_writer_t *writer, p_serial_writer_t sw, const char * column ) {
+rc_t make_col_writer( p_col_writer_t *self, p_serial_writer_t sw, const char * column ) {
     rc_t rc = 0;
     p_col_writer_t o = NULL;
     o = calloc( 1, sizeof( col_writer_t ) );
@@ -286,41 +279,38 @@ rc_t col_writer_init( p_col_writer_t *writer, p_serial_writer_t sw, const char *
         }
     }
     if ( 0 == rc ) {
-        *writer = o;
+        *self = o;
     } else {
-        *writer = NULL;
-        if ( NULL != o ) {
-            VCursorRelease( o -> cur );
-            free( o );
-        }
+        *self = NULL;
+        destroy_col_writer( o );
     }
     return rc;
 }
 
-rc_t col_writer_destroy( p_col_writer_t writer ) {
+rc_t destroy_col_writer( p_col_writer_t self ) {
     rc_t rc = 0;
-    if ( NULL != writer ) {
-        rc = VCursorCommit( writer -> cur );
+    if ( NULL != self ) {
+        rc = VCursorCommit( self -> cur );
         if ( 0 != rc ) {
             ErrMsg( "VCursorCommit() -> %R", rc );
         } else {
-            rc = VCursorRelease( writer -> cur );
+            rc = VCursorRelease( self -> cur );
             if ( 0 != rc ) {
                 ErrMsg( "VCursorRelease() -> %R", rc );
             }
         }
-        free( writer );
+        free( self );
     }
     return rc;
 }
 
-rc_t col_writer_write( p_col_writer_t writer, int64_t row_id, uint8_t * data, uint32_t len ) {
-    rc_t rc = VCursorOpenRow( writer -> cur );
+rc_t write_col_writer( p_col_writer_t self, int64_t row_id, uint8_t * data, uint32_t len ) {
+    rc_t rc = VCursorOpenRow( self -> cur );
     if ( 0 != rc ) {
         ErrMsg( "VCursorOpenRow( #%ld ) -> %R", row_id, rc );
     } else {
-        rc = VCursorWrite( writer -> cur,
-                           writer -> idx,
+        rc = VCursorWrite( self -> cur,
+                           self -> idx,
                            8, /* elem bits */
                            data,
                            0, /* bit-offset */
@@ -328,11 +318,11 @@ rc_t col_writer_write( p_col_writer_t writer, int64_t row_id, uint8_t * data, ui
         if ( 0 != rc ) {
             ErrMsg( "VCursorWrite( #%ld ) -> %R", row_id, rc );
         } else {
-            rc = VCursorCommitRow( writer -> cur );
+            rc = VCursorCommitRow( self -> cur );
             if ( 0 != rc ) {
                 ErrMsg( "VCursorCommitRow() #%ld ) -> %R", row_id, rc );
             } else {
-                rc = VCursorCloseRow( writer -> cur );
+                rc = VCursorCloseRow( self -> cur );
                 if ( 0 != rc ) {
                     ErrMsg( "VCursorCloseRow() #%ld ) -> %R", row_id, rc );
                 }

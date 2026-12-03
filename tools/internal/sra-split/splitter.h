@@ -31,9 +31,13 @@
 #include <klib/rc.h>
 #endif
 
-rc_t split_parallel( const char * src, const char * dst );
-rc_t split_serial( const char * src, const char * dst );
-rc_t remove_column( const char * src, const char * column );
-rc_t enter_history_entry( const char * src );
+#include "vdb/manager.h"
+
+rc_t split_parallel( VDBManager * mgr, const char * src, const char * dst );
+rc_t split_serial( VDBManager * mgr, const char * src, const char * dst );
+
+
+rc_t remove_column( VDBManager * mgr, const char * src, const char * column );
+rc_t enter_history_entry( VDBManager * mgr, const char * src );
 
 #endif

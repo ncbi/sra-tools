@@ -97,10 +97,9 @@ static rc_t make_cursor( p_parallel_reader_t reader, const VTable * tbl, const c
     return rc;
 }
 
-rc_t parallel_reader_init( p_parallel_reader_t *reader, VDBManager * mgr, const char * src ) {
+rc_t make_parallel_reader( p_parallel_reader_t *self, VDBManager * mgr, const char * src ) {
     rc_t rc = 0;
-    p_parallel_reader_t o = NULL;
-    o = calloc( 1, sizeof( parallel_reader_t ) );
+    p_parallel_reader_t o = calloc( 1, sizeof( parallel_reader_t ) );
     if ( NULL == o ) {
         rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
     } else {
@@ -117,64 +116,64 @@ rc_t parallel_reader_init( p_parallel_reader_t *reader, VDBManager * mgr, const 
         }
     }
     if ( 0 == rc ) {
-        *reader = o;
+        *self = o;
     } else {
-        *reader = NULL;
-        if ( NULL != o ) { free( o ); }
+        *self = NULL;
+        destroy_parallel_reader( o );
     }
     return rc;
 }
 
-rc_t parallel_reader_destroy( p_parallel_reader_t reader ) {
+rc_t destroy_parallel_reader( p_parallel_reader_t self ) {
     rc_t rc = 0;
-    if ( NULL != reader ) {
-        rc = VCursorRelease( reader -> cur );
-        free( reader );
+    if ( NULL != self ) {
+        rc = VCursorRelease( self -> cur );
+        free( self );
     }
     return rc;
 }
 
-bool parallel_reader_done( p_parallel_reader_t reader ) {
-    return ( reader -> id >= reader -> count );
+bool parallel_reader_done( p_parallel_reader_t self ) {
+    return ( self -> id >= self -> count );
 }
 
-int64_t parallel_reader_get_row_id( p_parallel_reader_t reader ) {
-    return reader -> row_id;
+int64_t parallel_reader_get_row_id( p_parallel_reader_t self ) {
+    return self -> row_id;
 }
 
-rc_t parallel_reader_get_quality( p_parallel_reader_t reader, uint8_t ** data, uint32_t * len ) {
+rc_t parallel_reader_get_quality( p_parallel_reader_t self, uint8_t ** data, uint32_t * len ) {
     uint32_t elem_bits, boff;
-    rc_t rc = VCursorCellDataDirect( reader -> cur,
-                                     reader -> row_id,
-                                     reader -> quality_idx,
+    rc_t rc = VCursorCellDataDirect( self -> cur,
+                                     self -> row_id,
+                                     self -> quality_idx,
                                      &elem_bits,
                                      (const void **)data,
                                      &boff,
                                      len );
     if ( 0 != rc ) {
-        ErrMsg( "VCursorCellDataDirect( QUALITY, #%u ) -> %R", reader -> row_id, rc );
+        ErrMsg( "VCursorCellDataDirect( QUALITY, #%u ) -> %R", self -> row_id, rc );
     }
     return rc;
 }
 
-rc_t parallel_reader_get_filter( p_parallel_reader_t reader, uint8_t ** data, uint32_t * len ){
+rc_t parallel_reader_get_filter( p_parallel_reader_t self, uint8_t ** data, uint32_t * len ){
     uint32_t elem_bits, boff;
-    rc_t rc = VCursorCellDataDirect( reader -> cur,
-                                     reader -> row_id,
-                                     reader -> filter_idx,
+    rc_t rc = VCursorCellDataDirect( self -> cur,
+                                     self -> row_id,
+                                     self -> filter_idx,
                                      &elem_bits,
                                      (const void **)data,
                                      &boff,
                                      len );
     if ( 0 != rc ) {
-        ErrMsg( "VCursorCellDataDirect( FILTER, #%u ) -> %R", reader -> row_id, rc );
+        ErrMsg( "VCursorCellDataDirect( FILTER, #%u ) -> %R", self -> row_id, rc );
     }
     return rc;
 }
 
-void parallel_reader_next( p_parallel_reader_t reader ) {
-    reader -> row_id += 1;
-    reader -> id += 1;
+void parallel_reader_next( p_parallel_reader_t self ) {
+    self -> row_id += 1;
+    self -> id += 1;
 }
 
 /***************************************************************************/
@@ -183,10 +182,9 @@ typedef struct serial_reader_t {
     const VTable * tbl;
 } serial_reader_t;
 
-rc_t serial_reader_init( p_serial_reader_t *reader, VDBManager * mgr, const char * src ) {
+rc_t make_serial_reader( p_serial_reader_t *self, VDBManager * mgr, const char * src ) {
     rc_t rc = 0;
-    p_serial_reader_t o = NULL;
-    o = calloc( 1, sizeof( parallel_reader_t ) );
+    p_serial_reader_t o = calloc( 1, sizeof( parallel_reader_t ) );
     if ( NULL == o ) {
         rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
     } else {
@@ -198,22 +196,19 @@ rc_t serial_reader_init( p_serial_reader_t *reader, VDBManager * mgr, const char
         }
     }
     if ( 0 == rc ) {
-        *reader = o;
+        *self = o;
     } else {
-        *reader = NULL;
-        if ( NULL != o ) {
-            VTableRelease( o -> tbl );
-            free( o );
-        }
+        *self = NULL;
+        destroy_serial_reader( o );
     }
     return rc;
 }
 
-rc_t serial_reader_destroy( p_serial_reader_t reader ) {
+rc_t destroy_serial_reader( p_serial_reader_t self ) {
     rc_t rc = 0;
-    if ( NULL != reader ) {
-        rc = VTableRelease( reader -> tbl );
-        free( reader );
+    if ( NULL != self ) {
+        rc = VTableRelease( self -> tbl );
+        free( self );
     }
     return rc;
 }
@@ -229,10 +224,9 @@ typedef struct col_reader_t {
     uint64_t id;
 } col_reader_t;
 
-rc_t col_reader_init( p_col_reader_t * reader, p_serial_reader_t sr, const char * column ){
+rc_t make_col_reader( p_col_reader_t * self, p_serial_reader_t sr, const char * column ){
     rc_t rc = 0;
-    p_col_reader_t o = NULL;
-    o = calloc( 1, sizeof( col_reader_t ) );
+    p_col_reader_t o = calloc( 1, sizeof( col_reader_t ) );
     if ( NULL == o ) {
         rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
     } else {
@@ -260,50 +254,47 @@ rc_t col_reader_init( p_col_reader_t * reader, p_serial_reader_t sr, const char 
         }
     }
     if ( 0 == rc ) {
-        *reader = o;
+        *self = o;
     } else {
-        *reader = NULL;
-        if ( NULL != o ) {
-            VCursorRelease( o -> cur );
-            free( o );
-        }
+        *self = NULL;
+        destroy_col_reader( o );
     }
     return rc;
 }
 
-rc_t col_reader_destroy( p_col_reader_t reader ) {
+rc_t destroy_col_reader( p_col_reader_t self ) {
     rc_t rc = 0;
-    if ( NULL != reader ) {
-        rc = VCursorRelease( reader -> cur );
-        free( reader );
+    if ( NULL != self ) {
+        rc = VCursorRelease( self -> cur );
+        free( self );
     }
     return rc;
 }
 
-bool col_reader_done( p_col_reader_t reader ) {
-    return ( reader -> id >= reader -> count );
+bool col_reader_done( p_col_reader_t self ) {
+    return ( self -> id >= self -> count );
 }
 
-rc_t col_reader_get( p_col_reader_t reader, uint8_t ** data, uint32_t * len ) {
+rc_t col_reader_get( p_col_reader_t self, uint8_t ** data, uint32_t * len ) {
     uint32_t elem_bits, boff;
-    rc_t rc = VCursorCellDataDirect( reader -> cur,
-                                     reader -> row_id,
-                                     reader -> idx,
+    rc_t rc = VCursorCellDataDirect( self -> cur,
+                                     self -> row_id,
+                                     self -> idx,
                                      &elem_bits,
                                      (const void **)data,
                                      &boff,
                                      len );
     if ( 0 != rc ) {
-        ErrMsg( "VCursorCellDataDirect( #%u ) -> %R", reader -> row_id, rc );
+        ErrMsg( "VCursorCellDataDirect( #%u ) -> %R", self -> row_id, rc );
     }
     return rc;
 }
 
-int64_t col_reader_get_row_id( p_col_reader_t reader ) {
-    return reader -> row_id;
+int64_t col_reader_get_row_id( p_col_reader_t self ) {
+    return self -> row_id;
 }
 
-void col_reader_next( p_col_reader_t reader ) {
-    reader -> row_id += 1;
-    reader -> id += 1;
+void col_reader_next( p_col_reader_t self ) {
+    self -> row_id += 1;
+    self -> id += 1;
 }

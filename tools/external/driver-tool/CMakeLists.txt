@@ -106,7 +106,7 @@ if( WIN32 )
         libcpmt$<$<CONFIG:Debug>:d>
         libucrt$<$<CONFIG:Debug>:d>
         libvcruntime$<$<CONFIG:Debug>:d>
-        Ws2_32 Crypt32 ShLwApi PathCch
+        Ws2_32 Crypt32 ShLwApi PathCch bcrypt
     )
 else()
     list(APPEND compile_defs PREFIX_PATH="${CMAKE_PREFIX_PATH}" BUILD_PATH="${BINDIR}")

@@ -25,15 +25,34 @@
  */
 #include "splitter.h"
 
-#include "kfc/defs.h"
+#ifndef _h_vdb_database_
 #include "vdb/database.h"
-#include "vdb/manager.h"
+#endif
+
+#ifndef _h_vdb_table_
 #include "vdb/table.h"
+#endif
+
+#ifndef _h_vdb_vdb_priv_
 #include "vdb/vdb-priv.h"
+#endif
+
+#ifndef _h_klib_time_
 #include "klib/time.h"
+#endif
+
+#ifndef _h_klib_printf_
 #include "klib/printf.h"
+#endif
+
+#ifndef _h_kdb_meta_
 #include "kdb/meta.h"
+#endif
+
+#ifndef _h_kdb_namelist_
 #include "kdb/namelist.h"
+#endif
+
 #include "kapp/main.h"
 
 #include "reader.h"
@@ -199,7 +218,7 @@ rc_t split_serial( VDBManager * mgr, const char * src, const char * dst ) {
     return rc;
 }
 
-rc_t remove_column( VDBManager * mgr, const char * src, const char * column ) {
+rc_t remove_column( VDBManager * mgr, const char * src, const char * column1, const char * column2 ) {
     VDatabase * db;
     rc_t rc = VDBManagerOpenDBUpdate( mgr, &db, NULL, "%s", src );
     if ( 0 != rc ) {
@@ -211,9 +230,28 @@ rc_t remove_column( VDBManager * mgr, const char * src, const char * column ) {
         if ( 0 != rc ) {
             ErrMsg( "VDatabaseOpenTableUpdate( %s, SEQUENCE ) -> %R", src, rc );
         } else {
-            rc = VTableDropColumn( tbl, column );
+            KNamelist * columns;
+            rc = VTableListPhysColumns( tbl, &columns );
             if ( 0 != rc ) {
-                ErrMsg( "VTableDropColumn( %s ) -> %R", column, rc );
+                ErrMsg( "VTableListPhysColumns( %s, SEQUENCE ) -> %R", src, rc );
+            } else {
+                if ( KNamelistContains( columns, column1 ) ) {
+                    rc = VTableDropColumn( tbl, column1 );
+                    if ( 0 != rc ) {
+                        ErrMsg( "VTableDropColumn( %s ) -> %R", column1, rc );
+                    }
+                } else {
+                    if ( KNamelistContains( columns, column2 ) ) {
+                        rc = VTableDropColumn( tbl, column2 );
+                        if ( 0 != rc ) {
+                            ErrMsg( "VTableDropColumn( %s ) -> %R", column2, rc );
+                        }
+                    } else {
+                        rc = RC( rcExe, rcNoTarg, rcListing, rcItem, rcNotFound );
+                        ErrMsg( "Droping column( %s|%s ) -> %R", column1, column2, rc );
+                    }
+                }
+                KNamelistRelease( columns );
             }
             VTableRelease( tbl );
         }

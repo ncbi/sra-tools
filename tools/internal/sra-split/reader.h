@@ -27,7 +27,6 @@
 #ifndef _h_reader_
 #define _h_reader_
 
-#include "kfc/defs.h"
 #ifndef _h_vdb_manager_
 #include <vdb/manager.h>
 #endif

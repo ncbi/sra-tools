@@ -26,8 +26,13 @@
 
 #include "tool.h"
 
+#ifndef _h_kfs_directory_
 #include "kfs/directory.h"
+#endif
+
+#ifndef _h_vdb_manager_
 #include "vdb/manager.h"
+#endif
 
 #include "splitter.h"
 #include "err_msg.h"
@@ -76,7 +81,7 @@ rc_t run_tool( p_tool_t self, bool serial ) {
         rc = split_parallel( self -> mgr, self -> src, self -> dst );
     }
     if ( 0 == rc ) {
-        rc = remove_column( self -> mgr, self -> src, "ORIGINAL_QUALITY" );
+        rc = remove_column( self -> mgr, self -> src, "QUALITY", "ORIGINAL_QUALITY" );
     }
     if ( 0 == rc ) {
         rc = enter_history_entry( self -> mgr, self -> src );

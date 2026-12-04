@@ -28,9 +28,7 @@
 #include <klib/out.h>
 #endif
 
-#ifndef _h_kapp_main_
 #include <kapp/main.h>
-#endif
 
 #include "tool.h"
 #include "err_msg.h"

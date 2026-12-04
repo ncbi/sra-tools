@@ -27,17 +27,15 @@
 #ifndef _h_splitter_
 #define _h_splitter_
 
-#ifndef _h_klib_rc_
-#include <klib/rc.h>
-#endif
-
+#ifndef _h_vdb_manager_
 #include "vdb/manager.h"
+#endif
 
 rc_t split_parallel( VDBManager * mgr, const char * src, const char * dst );
 rc_t split_serial( VDBManager * mgr, const char * src, const char * dst );
 
 
-rc_t remove_column( VDBManager * mgr, const char * src, const char * column );
+rc_t remove_column( VDBManager * mgr, const char * src, const char * column1, const char * column2 );
 rc_t enter_history_entry( VDBManager * mgr, const char * src );
 
 #endif

@@ -27,7 +27,6 @@
 #ifndef _h_tool_
 #define _h_tool_
 
-#include "klib/defs.h"
 #ifndef _h_klib_rc_
 #include <klib/rc.h>
 #endif

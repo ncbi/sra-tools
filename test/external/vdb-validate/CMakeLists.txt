@@ -39,7 +39,7 @@ set ( VDB_VALIDATE  ${DIRTOTEST}/vdb-validate )
 TestHelpAndVersion( ${VDB_VALIDATE} )
 
 # other standard options
-add_test ( NAME Test_Srapath-Standard COMMAND ${EXECANDGREP} "${VDB_VALIDATE} -L debug SRR000123" "debug: " )
+add_test ( NAME Test_VdbValidate-Standard COMMAND ${EXECANDGREP} "${VDB_VALIDATE} -L debug SRR000123" "debug: " )
 
 if ( NOT WIN32 )
 

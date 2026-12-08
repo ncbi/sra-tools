@@ -31,7 +31,7 @@ set ( ALIGN_CACHE  ${DIRTOTEST}/align-cache )
 TestHelpAndVersion( ${ALIGN_CACHE} )
 
 # other standard options
-add_test ( NAME Test_Srapath-Standard COMMAND ${EXECANDGREP} "${ALIGN_CACHE} --option-file does notexist" ": file not found" )
+add_test ( NAME Test_AlignCache-Standard COMMAND ${EXECANDGREP} "${ALIGN_CACHE} --option-file does notexist" ": file not found" )
 
 if ( NOT WIN32 )
 

@@ -30,7 +30,7 @@ set ( SRA_ADD_FP  ${DIRTOTEST}/sra-add-fp )
 TestHelpAndVersion( ${SRA_ADD_FP} )
 
 # other standard options
-add_test ( NAME Test_make-read-filter-Standard COMMAND ${EXECANDGREP} "${SRA_ADD_FP} SRR000123 -L debug" "debug: " )
+add_test ( NAME Test_Sra_Add_Fp-Standard COMMAND ${EXECANDGREP} "${SRA_ADD_FP} SRR000123 -vvvv" "Seeding the random number generator" )
 
 # bad parameters
 add_test( NAME Test_Sra_Add_Fp_missing_run

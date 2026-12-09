@@ -38,7 +38,7 @@ if ( NOT WIN32 )
     TestHelpAndVersion( ${PREFETCH} )
 
 	# other standard options
-    add_test ( NAME Test_Prefetch-Standard COMMAND ${EXECANDGREP} "${PREFETCH} SRR833251 -L debug" "debug:" )
+    add_test ( NAME Test_Prefetch-Standard COMMAND ${EXECANDGREP} "${PREFETCH} SRR833251 -vvvv" "Seeding the random number generator" )
 
  	GenerateExecutableWithDefs( test-quality "test-quality" "" "" "kapp;${COMMON_LINK_LIBRARIES};${COMMON_LIBS_READ}" )
 

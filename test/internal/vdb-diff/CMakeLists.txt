@@ -30,7 +30,7 @@ set ( VDB_DIFF  ${DIRTOTEST}/vdb-diff${EXE} )
 TestHelpAndVersion( ${VDB_DIFF} )
 
 # other standard options
-add_test ( NAME Test_vdb-diff-Standard COMMAND ${EXECANDGREP} "${VDB_DIFF} -L debug a b" "debug: " )
+add_test ( NAME Test_vdb-diff-Standard COMMAND ${EXECANDGREP} "${VDB_DIFF} -vvvv a b" "Reading from server..." )
 
 if( Python3_EXECUTABLE )
     if( WIN32 )

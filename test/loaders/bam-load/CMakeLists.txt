@@ -30,7 +30,7 @@ if( NOT WIN32 )
     TestHelpAndVersion( ${BAM_LOAD} )
 
     # other standard options
-    add_test ( NAME Test_bam-load-Standard COMMAND ${EXECANDGREP} "${BAM_LOAD} -L debug notexist -o nowhere" "debug: " )
+    add_test ( NAME Test_bam-load-Standard COMMAND ${EXECANDGREP} "${BAM_LOAD} -vvvv notexist -o nowhere" "Seeding the random number generator" )
 
     # specify the location of schema files in a local .kfg file, to be used by the tests here as needed
     add_test(NAME BamTestSetup COMMAND sh -c "echo 'vdb/schema/paths = \"${CMAKE_SOURCE_DIR}/libs/schema:${VDB_INCDIR}\"\n/LIBS/GUID=\"8test002-6ab7-41b2-bfd0-bamfload\"' > tmp.kfg" WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )

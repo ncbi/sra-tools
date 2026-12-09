@@ -30,7 +30,7 @@ set ( SRAPATH  ${DIRTOTEST}/srapath${EXE} )
 TestHelpAndVersion( ${SRAPATH} )
 
 # other standard options
-add_test ( NAME Test_Srapath-Standard COMMAND ${EXECANDGREP} "${SRAPATH} -L debug SRR000123" "debug: " )
+add_test ( NAME Test_Srapath-Standard COMMAND ${EXECANDGREP} "${SRAPATH} -vvvv SRR000123" "Reading from server..." )
 
 if( Python3_EXECUTABLE )
     add_test( NAME Test_Srapath_Check_exit_code

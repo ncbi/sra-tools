@@ -32,7 +32,7 @@ if ( NOT WIN32 )
 	TestHelpAndVersion( ${VDB_CONFIG} )
 
 	# other standard options
-	add_test ( NAME Test_VdbConfig-Standard COMMAND ${EXECANDGREP} "${VDB_CONFIG} -L debug SRR000123" "debug: " )
+	add_test ( NAME Test_VdbConfig-Standard COMMAND ${EXECANDGREP} "${VDB_CONFIG} -+KFG SRR000123" "KFG: try to load from env. var" )
 
 	GenerateExecutableWithDefs( test-vdb-config-model "test-vdb-config-model" "" "" "kapp;${COMMON_LINK_LIBRARIES};${COMMON_LIBS_READ}" )
 

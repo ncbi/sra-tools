@@ -34,8 +34,8 @@ if ( NOT WIN32 )
 	TestHelpAndVersion( ${VDB_ENCRYPT} )
 
 	# other standard options
-	add_test ( NAME Test_vdb_decrypt-Standard COMMAND ${EXECANDGREP} "${VDB_DECRYPT} -L debug SRR000123" "debug: " )
-	add_test ( NAME Test_vdb_encrypt-Standard COMMAND ${EXECANDGREP} "${VDB_ENCRYPT} -L debug SRR000123" "debug: " )
+	add_test ( NAME Test_vdb_decrypt-Standard COMMAND ${EXECANDGREP} "${VDB_DECRYPT} -vvvv SRR000123" "Seeding the random number generator" )
+	add_test ( NAME Test_vdb_encrypt-Standard COMMAND ${EXECANDGREP} "${VDB_ENCRYPT} -vvvv SRR000123" "Seeding the random number generator" )
 
     # non-0 exit code if called without arguments
     add_test( NAME Test_vdb_decrypt_Exit

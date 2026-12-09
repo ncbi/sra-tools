@@ -30,7 +30,7 @@ if( SINGLE_CONFIG AND BUILD_TOOLS_LOADERS )
     TestHelpAndVersion( ${MAKE_READ_FILTER} )
 
 	# other standard options
-    add_test ( NAME Test_make-read-filter-Standard COMMAND ${EXECANDGREP} "${MAKE_READ_FILTER} SRR000123 -L debug" "debug: output to" )
+    add_test ( NAME Test_make-read-filter-Standard COMMAND ${EXECANDGREP} "${MAKE_READ_FILTER} SRR000123 -vvvv" "Seeding the random number generator" )
 
     if ( ${OS} STREQUAL  "Linux" )
         ADD_CUSTOM_COMMAND(

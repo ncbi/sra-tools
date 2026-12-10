@@ -23,7 +23,7 @@
 # ===========================================================================
 
 if( WIN32 )
-    set( ADDITIONAL_LIBS Crypt32 Ws2_32 )
+    set( ADDITIONAL_LIBS Crypt32 Ws2_32 bcrypt)
 else()
     set( ADDITIONAL_LIBS "" )
 endif()

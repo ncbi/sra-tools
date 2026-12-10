@@ -24,14 +24,25 @@
 
 if ( NOT WIN32 )
 
-    add_test( NAME Test_FasterqDump_Help
-        COMMAND ${DIRTOTEST}/fasterq-dump -h
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
+	ToolsRequired( fasterq-dump sam-factory bam-load kar rnd2sra )
 
-    add_test( NAME Test_FasterqDump_NotZeroWithoutParameters
-        COMMAND ${DIRTOTEST}/fasterq-dump
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
+    set( FASTERQ_DUMP ${DIRTOTEST}/fasterq-dump )
+
+    TestHelpAndVersion( ${FASTERQ_DUMP} )
+    add_test ( NAME Test_FasterqDump-Standard COMMAND ${EXECANDGREP} "${FASTERQ_DUMP} SRR000123 -L debug" "requesting guard size" )
+
+    add_test( NAME Test_FasterqDump_NotZeroWithoutParameters COMMAND sh "${FASTERQ_DUMP} >/dev/null")
     set_tests_properties(Test_FasterqDump_NotZeroWithoutParameters PROPERTIES WILL_FAIL TRUE)
+    if( TARGET fasterq-dump-asan )
+        add_test( NAME Test_FasterqDump_NotZeroWithoutParameters-asan
+            COMMAND sh "${BINDIR}/fasterq-dump-asan >/dev/null" )
+        set_tests_properties(Test_FasterqDump_NotZeroWithoutParameters-asan PROPERTIES WILL_FAIL TRUE)
+    endif()
+    if( TARGET fasterq-dump-tsan )
+        add_test( NAME Test_FasterqDump_NotZeroWithoutParameters-tsan
+            COMMAND sh "${BINDIR}/fasterq-dump-tsan >/dev/null" )
+        set_tests_properties(Test_FasterqDump_NotZeroWithoutParameters-tsan PROPERTIES WILL_FAIL TRUE)
+    endif()
 
     add_test( NAME Test_FasterqDump_Simple # test fetching via HTTPS
         COMMAND
@@ -41,13 +52,13 @@ if ( NOT WIN32 )
     if( TARGET fasterq-dump-asan )
       add_test( NAME Test_FasterqDump_Simple-asan
         COMMAND
-            sh simple_test.sh ${DIRTOTEST}/fasterq-dump-asan
+            sh simple_test.sh ${FASTERQ_DUMP}-asan
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
     endif()
     if( TARGET fasterq-dump-tsan )
       add_test( NAME Test_FasterqDump_Simple-tsan
         COMMAND
-            sh simple_test.sh ${DIRTOTEST}/fasterq-dump-tsan
+            sh simple_test.sh ${FASTERQ_DUMP}-tsan
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
     endif()
 
@@ -56,32 +67,9 @@ if ( NOT WIN32 )
             sh test_for_read_id_flat.sh ${DIRTOTEST}
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
 
-    if( TARGET fasterq-dump-asan )
-        add_test( NAME Test_FasterqDump_Help-asan
-            COMMAND ${BINDIR}/fasterq-dump-asan -h
-            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
-
-        add_test( NAME Test_FasterqDump_NotZeroWithoutParameters-asan
-            COMMAND ${BINDIR}/fasterq-dump-asan
-            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
-        set_tests_properties(Test_FasterqDump_NotZeroWithoutParameters-asan PROPERTIES WILL_FAIL TRUE)
-    endif()
-
-    if( TARGET fasterq-dump-tsan )
-        add_test( NAME Test_FasterqDump_Help-tsan
-            COMMAND ${BINDIR}/fasterq-dump-tsan -h
-            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
-
-        add_test( NAME Test_FasterqDump_NotZeroWithoutParameters-tsan
-            COMMAND ${BINDIR}/fasterq-dump-tsan
-            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
-        set_tests_properties(Test_FasterqDump_NotZeroWithoutParameters-tsan PROPERTIES WILL_FAIL TRUE)
-    endif()
-
     # the following tests invoke other tools, make sure those tools are present
     if ( BUILD_TOOLS_LOADERS AND BUILD_TOOLS_TEST_TOOLS AND BUILD_TOOLS_INTERNAL )
 
-        ToolsRequired(fasterq-dump sam-factory bam-load kar rnd2sra)
         add_test( NAME Test_FasterqDump_Fasta_unsorted_cSRA_read_id
             COMMAND
                 ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}

@@ -36,7 +36,7 @@ endif()
 
 # testing helper
 if ( WIN32 )
-	set( EXECANDGREP ${CMAKE_SOURCE_DIR}/test/execandgrep.bat )
+	set( EXECANDGREP "${CMAKE_SOURCE_DIR}/test/execandgrep.bat" )
 else()
 	set( EXECANDGREP ${CMAKE_SOURCE_DIR}/test/execandgrep.sh )
 endif()

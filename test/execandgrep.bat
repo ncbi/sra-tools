@@ -34,17 +34,20 @@ REM return code: as returned by command | findstr
 
 setlocal
 
-set "EXE=%~1"
+set "CMD=%~1"
+set "CMD=%CMD:/=\%"
 set "PATTERN=%~2"
 
-if not exist "%EXE%" (
-    echo "%EXE%" does not exist. Skipping the test.
+for /f "tokens=1" %%A in ("%CMD%") do set "EXE=%%A"
+
+if not exist %EXE% (
+    echo %EXE% does not exist. Skipping the test.
     exit /b 0
 )
 
 shift
 shift
 
-"%EXE%" %* 2>&1 | findstr /C:"%PATTERN%" >nul
+%CMD% 2>&1 | findstr /C:"%PATTERN%" >nul
 
 exit /b %ERRORLEVEL%

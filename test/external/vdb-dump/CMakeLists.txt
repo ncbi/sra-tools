@@ -30,7 +30,7 @@ set ( VDB_DUMP  ${DIRTOTEST}/vdb-dump )
 TestHelpAndVersion( ${VDB_DUMP} )
 
 # other standard options
-add_test ( NAME Test_VdbDump-Standard COMMAND ${EXECANDGREP} "${VDB_DUMP} -L debug SRR000123" "debug: " )
+add_test ( NAME Test_VdbDump-Standard COMMAND ${EXECANDGREP} "${VDB_DUMP} -vvvv -R 1 SRR000123" "Seeding the random number generator" )
 
 if( Python3_EXECUTABLE )
 	add_test( NAME Test_Vdb_dump_Check_exit_code

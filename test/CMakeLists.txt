@@ -35,7 +35,11 @@ else()
 endif()
 
 # testing helper
-set( EXECANDGREP ${CMAKE_SOURCE_DIR}/test/execandgrep.sh )
+if ( WIN32 )
+	set( EXECANDGREP ${CMAKE_SOURCE_DIR}/test/execandgrep.bat )
+else()
+	set( EXECANDGREP ${CMAKE_SOURCE_DIR}/test/execandgrep.sh )
+endif()
 
 macro( TestHelpAndVersion ToolPath ) # optional HelpText
 

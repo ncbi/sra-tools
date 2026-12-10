@@ -31,7 +31,7 @@ TestHelpAndVersion( ${VDB_COPY} )
 
 # other standard options
 add_test ( NAME Test_vdb-copy-Standard
-			COMMAND ${EXECANDGREP} "${VDB_COPY} -L debug SRR000123 actual/Standard" "debug: requesting guard size"
+			COMMAND ${EXECANDGREP} "${VDB_COPY} -vvvv SRR000123 actual/Standard" "Seeding the random number generator"
 			WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
 
 if( NOT DEFINED VDB_SRCDIR )

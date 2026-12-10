@@ -25,7 +25,7 @@
 add_compile_definitions( __mod__="test/external/vdb-dump" )
 
 ToolsRequired( vdb-dump )
-set ( VDB_DUMP  ${DIRTOTEST}/vdb-dump )
+set ( VDB_DUMP  ${DIRTOTEST}/vdb-dump${EXE} )
 
 TestHelpAndVersion( ${VDB_DUMP} )
 

@@ -931,6 +931,8 @@ static rc_t SetupContext(context_t *ctx, unsigned numfiles)
         fragSize[0] = fragSize[1] * 4;
 
         rc = TmpfsDirectory(&dir);
+	if(rc != 0)
+	   (void)PLOGERR(klogErr, (klogErr, rc, "SRAE-253: Failed to open '$(file)'", "file=%s", G.tmpfs));
 #if defined HAS_CTX_VALUE
         if (rc == 0)
             rc = OpenMMapFile(ctx, dir);

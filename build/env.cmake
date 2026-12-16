@@ -760,25 +760,43 @@ function(MakeLinksExe target install_via_driver)
     endif()
 endfunction()
 
-include(CheckIncludeFileCXX)
-unset(HAVE_MBEDTLS_H CACHE) # TODO: remove
-unset(HAVE_MBEDTLS_F CACHE) # TODO: remove
-check_include_file_cxx(mbedtls/md.h HAVE_MBEDTLS_H)
-if ( HAVE_MBEDTLS_H )
-	set( MBEDTLS_LIBS mbedx509 mbedtls mbedcrypto )
-	set(CMAKE_REQUIRED_LIBRARIES ${MBEDTLS_LIBS})
-	include(CheckCXXSourceRuns)
-	check_cxx_source_runs("
-#include <stdio.h>
-#include \"mbedtls/md.h\"
-#include \"mbedtls/sha256.h\"
-int main(int argc, char *argv[]) {
-	mbedtls_md_context_t ctx;
-	mbedtls_md_type_t md_type = MBEDTLS_MD_SHA256;
-	mbedtls_md_init(&ctx);
-	printf(\"test p: %p\", ctx.md_ctx);
-}
-" HAVE_MBEDTLS_F)
+#-----------------------------------------------------------------------------
+# GnuTLS - optional alternative to mbedtls for the TLS/crypto backends.
+# Opt in with: -DUSE_GNUTLS=ON (requires pkg-config and GnuTLS development files).
+option( USE_GNUTLS "Use GnuTLS instead of mbedtls as the TLS/crypto backend" ON )
+set( GNUTLS_LIBS "" )
+if( USE_GNUTLS )
+    find_package( PkgConfig QUIET )
+    if( NOT PKG_CONFIG_FOUND )
+        message( FATAL_ERROR "USE_GNUTLS=ON requires pkg-config to locate GnuTLS" )
+    endif()
+    pkg_check_modules( GNUTLS REQUIRED gnutls )
+    set( GNUTLS_LIBS ${GNUTLS_LIBRARIES} )
+    include_directories( ${GNUTLS_INCLUDE_DIRS} )
+    add_compile_definitions( USE_GNUTLS )
+    set( MBEDTLS_LIBS "" )
+    message( STATUS Using GnuTLS as the TLS/crypto backend (${GNUTLS_LIBRARIES}) )
+else()
+    include(CheckIncludeFileCXX)
+    unset(HAVE_MBEDTLS_H CACHE) # TODO: remove
+    unset(HAVE_MBEDTLS_F CACHE) # TODO: remove
+    check_include_file_cxx(mbedtls/md.h HAVE_MBEDTLS_H)
+    if ( HAVE_MBEDTLS_H )
+        set( MBEDTLS_LIBS mbedx509 mbedtls mbedcrypto )
+        set(CMAKE_REQUIRED_LIBRARIES ${MBEDTLS_LIBS})
+        include(CheckCXXSourceRuns)
+        check_cxx_source_runs("
+    #include <stdio.h>
+    #include \"mbedtls/md.h\"
+    #include \"mbedtls/sha256.h\"
+    int main(int argc, char *argv[]) {
+        mbedtls_md_context_t ctx;
+        mbedtls_md_type_t md_type = MBEDTLS_MD_SHA256;
+        mbedtls_md_init(&ctx);
+        printf(\"test p: %p\", ctx.md_ctx);
+    }
+    " HAVE_MBEDTLS_F)
+    endif()
 endif()
 
 if ( DYNAMIC_LINK )
@@ -790,14 +808,14 @@ endif()
 if( NOT SINGLE_CONFIG )
 #    set( COMMON_LINK_LIBRARIES kapp tk-version )
     set( COMMON_LINK_LIBRARIES tk-version )
-    set( COMMON_LIBS_READ  $<$<CONFIG:Debug>:${NCBI_VDB_LIBDIR_DEBUG}>$<$<CONFIG:Release>:${NCBI_VDB_LIBDIR_RELEASE}>/${LIBPFX}ncbi-vdb.${LIBX} ${MBEDTLS_LIBS} )
-    set( COMMON_LIBS_WRITE $<$<CONFIG:Debug>:${NCBI_VDB_LIBDIR_DEBUG}>$<$<CONFIG:Release>:${NCBI_VDB_LIBDIR_RELEASE}>/${LIBPFX}ncbi-wvdb.${LIBX} ${MBEDTLS_LIBS} )
+    set( COMMON_LIBS_READ  $<$<CONFIG:Debug>:${NCBI_VDB_LIBDIR_DEBUG}>$<$<CONFIG:Release>:${NCBI_VDB_LIBDIR_RELEASE}>/${LIBPFX}ncbi-vdb.${LIBX} ${MBEDTLS_LIBS} ${GNUTLS_LIBS})
+    set( COMMON_LIBS_WRITE $<$<CONFIG:Debug>:${NCBI_VDB_LIBDIR_DEBUG}>$<$<CONFIG:Release>:${NCBI_VDB_LIBDIR_RELEASE}>/${LIBPFX}ncbi-wvdb.${LIBX} ${MBEDTLS_LIBS} ${GNUTLS_LIBS})
 else()
     # single-config generators need full path to ncbi-vdb libraries in order to handle the dependency correctly
 #    set( COMMON_LINK_LIBRARIES ${NCBI_VDB_LIBDIR}/libkapp.${LIBX} tk-version )
     set( COMMON_LINK_LIBRARIES tk-version )
-    set( COMMON_LIBS_READ   ${NCBI_VDB_LIBDIR}/libncbi-vdb.${LIBX} pthread dl m ${MBEDTLS_LIBS} )
-    set( COMMON_LIBS_WRITE  ${NCBI_VDB_LIBDIR}/libncbi-wvdb.${LIBX} pthread dl m ${MBEDTLS_LIBS} )
+    set( COMMON_LIBS_READ   ${NCBI_VDB_LIBDIR}/libncbi-vdb.${LIBX} pthread dl m ${MBEDTLS_LIBS} ${GNUTLS_LIBS})
+    set( COMMON_LIBS_WRITE  ${NCBI_VDB_LIBDIR}/libncbi-wvdb.${LIBX} pthread dl m ${MBEDTLS_LIBS} ${GNUTLS_LIBS})
 endif()
 
 if( WIN32 )
@@ -805,7 +823,7 @@ if( WIN32 )
     add_compile_definitions( UNICODE _UNICODE USE_WIDE_API )
     #set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /ENTRY:wmainCRTStartup" )
     set( CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" )
-    set( COMMON_LINK_LIBRARIES  ${COMMON_LINK_LIBRARIES} Ws2_32 Crypt32 ${MBEDTLS_LIBS} )
+    set( COMMON_LINK_LIBRARIES  ${COMMON_LINK_LIBRARIES} Ws2_32 Crypt32 ${MBEDTLS_LIBS} ${GNUTLS_LIBS})
 endif()
 
 if ( SINGLE_CONFIG )

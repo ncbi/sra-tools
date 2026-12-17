@@ -24,23 +24,13 @@
 
 # External
 if( LibXml2_FOUND )
-	if( SINGLE_CONFIG )
-		set( LIBS
-			kapp
-			${COMMON_LINK_LIBRARIES}
-			kxml
-			${COMMON_LIBS_READ}
-			${LIBXML2_LIBRARIES}
-		)
-	else()
-		set( LIBS
-			kapp
-			${COMMON_LINK_LIBRARIES}
-			kxml
-			${COMMON_LIBS_READ}
-			xml2
-		)
-	endif()
+	set( LIBS
+		kapp
+		${COMMON_LINK_LIBRARIES}
+		kxml
+		${COMMON_LIBS_READ}
+		${LIBXML2_LIBRARIES}
+	)
 
 	if ( "mac" STREQUAL ${OS} )
 		list( APPEND LIBS iconv )

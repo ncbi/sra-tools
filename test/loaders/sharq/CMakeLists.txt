@@ -40,17 +40,8 @@ if( SINGLE_CONFIG )
         endif()
 
         # assume tools/sharq built libre2
-        #TODO make it like in ./ngs/ngs-sdk
-        if( SINGLE_CONFIG OR WIN32 )
-            set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
-        else() # XCode
-            # TODO: test on XCode
-            set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}) # Temporary solution
-            #set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_DEBUG ${CMAKE_LIBRARY_OUTPUT_DIRECTORY_DEBUG})
-            #set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE ${CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE})
-        endif()
 
-        set(LOCAL_BUILD_DIR ${CMAKE_ARCHIVE_OUTPUT_DIRECTORY})
+        set(LOCAL_BUILD_DIR ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
         set(LOCAL_INCDIR ${LOCAL_BUILD_DIR}/include)
         set(LOCAL_LIBDIR ${LOCAL_BUILD_DIR}/lib)
         set(RE2_STATIC_LIBRARIES -L${LOCAL_LIBDIR} -lre2 )

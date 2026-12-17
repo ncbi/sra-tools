@@ -305,8 +305,8 @@ else()
 	message("Using ncbi-vdb interfaces: ${VDB_INTERFACES_DIR}")
 endif()
 
-if ( ${CMAKE_GENERATOR} MATCHES "Visual Studio.*" OR
-     ${CMAKE_GENERATOR} STREQUAL "Xcode" )
+get_cmake_property(MULTI_CONFIG GENERATOR_IS_MULTI_CONFIG)
+if ( MULTI_CONFIG )
     set( SINGLE_CONFIG false )
 
     if (VDB_BINDIR)
@@ -348,7 +348,7 @@ if ( ${CMAKE_GENERATOR} MATCHES "Visual Studio.*" OR
     link_directories( $<$<CONFIG:Debug>:${NCBI_VDB_LIBDIR_DEBUG}> $<$<CONFIG:Release>:${NCBI_VDB_LIBDIR_RELEASE}> )
     link_libraries( vdb_mbedtls.lib )
 
-else() # assume a single-config generator
+else() # a single-config generator
     set( SINGLE_CONFIG true )
 
 	if( NOT VDB_LIBDIR OR NOT EXISTS ${VDB_LIBDIR} )
@@ -621,7 +621,7 @@ function(MakeLinksExe_NoInstall target)
         endif()
     endif()
 
-    if( SINGLE_CONFIG )
+    if( NOT WIN32 )
         add_custom_command(TARGET ${target}
             POST_BUILD
             COMMAND rm -f ${target}.${VERSION}
@@ -763,7 +763,7 @@ else()
     set( LIBX ${STLX} )
 endif()
 
-if( NOT SINGLE_CONFIG )
+if( MULTI_CONFIG )
 #    set( COMMON_LINK_LIBRARIES kapp tk-version )
     set( COMMON_LINK_LIBRARIES tk-version )
     set( COMMON_LIBS_READ  $<$<CONFIG:Debug>:${NCBI_VDB_LIBDIR_DEBUG}>$<$<CONFIG:Release>:${NCBI_VDB_LIBDIR_RELEASE}>/${LIBPFX}ncbi-vdb.${LIBX} )
@@ -812,7 +812,7 @@ execute_process( COMMAND sh -c "${CMAKE_CXX_COMPILER} -fsanitize=thread test.cpp
 
 if( ASAN_WORKS EQUAL 0 AND TSAN_WORKS EQUAL 0 )
 
-    if( NOT SINGLE_CONFIG AND RUN_SANITIZER_TESTS )
+    if( MULTI_CONFIG AND RUN_SANITIZER_TESTS )
         message( "RUN_SANITIZER_TESTS (${RUN_SANITIZER_TESTS}) cannot be turned on in a non single config mode - overriding to OFF" )
         set( RUN_SANITIZER_TESTS OFF )
     endif()

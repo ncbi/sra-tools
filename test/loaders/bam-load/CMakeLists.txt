@@ -25,6 +25,12 @@
 if( NOT WIN32 )
 
     ToolsRequired(bam-load samview)
+    set ( BAM_LOAD  ${DIRTOTEST}/bam-load )
+
+    TestHelpAndVersion( ${BAM_LOAD} )
+
+    # other standard options
+    add_test ( NAME Test_bam-load-Standard COMMAND ${EXECANDGREP} "${BAM_LOAD} -vvvv notexist -o nowhere" "Seeding the random number generator" )
 
     # specify the location of schema files in a local .kfg file, to be used by the tests here as needed
     add_test(NAME BamTestSetup COMMAND sh -c "echo 'vdb/schema/paths = \"${CMAKE_SOURCE_DIR}/libs/schema:${VDB_INCDIR}\"\n/LIBS/GUID=\"8test002-6ab7-41b2-bfd0-bamfload\"' > tmp.kfg" WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} )
@@ -34,7 +40,7 @@ if( NOT WIN32 )
             COMMAND
                 ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
                 ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
-                sh -c "${DIRTOTEST}/bam-load -o out.sra test.sam"
+                sh -c "${BAM_LOAD} -o out.sra test.sam"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_1 PROPERTIES FIXTURES_REQUIRED BamTest )
@@ -46,7 +52,7 @@ if( NOT WIN32 )
     )
     # In theory, this test could depend on any of the tests that use the `test.sam` file.
     set_tests_properties( Test_BamLoader_fingerprint PROPERTIES DEPENDS "Test_BamLoader_1" )
-    
+
     # VDB-6346 uses the test file from VDB-6397
     add_test( NAME Test_BamLoader_VDB-6346
             COMMAND
@@ -85,14 +91,14 @@ if( NOT WIN32 )
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_VDB-6345 PROPERTIES FIXTURES_REQUIRED BamTest )
-    
-    add_test( NAME Test_BAM_Parsing_Long_CIGAR 
+
+    add_test( NAME Test_BAM_Parsing_Long_CIGAR
         COMMAND
             sh -c "${DIRTOTEST}/samview SRA-14452.bam | diff - SRA-14452.sam"
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
-    
-    add_test( NAME Test_SAM_Parsing_Long_CIGAR 
+
+    add_test( NAME Test_SAM_Parsing_Long_CIGAR
         COMMAND
             sh -c "${DIRTOTEST}/samview SRA-14452.sam | diff - SRA-14452.sam"
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
@@ -104,7 +110,7 @@ if( NOT WIN32 )
             COMMAND
                 ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
                 ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
-                sh -c "${DIRTOTEST}/bam-load -o out.sra --min-batch-size 999999 test.sam"
+                sh -c "${BAM_LOAD} -o out.sra --min-batch-size 999999 test.sam"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_MinBatchSize PROPERTIES FIXTURES_REQUIRED BamTest )
@@ -114,7 +120,7 @@ if( NOT WIN32 )
             COMMAND
                 ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
                 ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
-                sh -c "${DIRTOTEST}/bam-load -o out.sra --min-batch-size notanumber test.sam"
+                sh -c "${BAM_LOAD} -o out.sra --min-batch-size notanumber test.sam"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_MinBatchSize_Bad PROPERTIES FIXTURES_REQUIRED BamTest WILL_FAIL TRUE )
@@ -125,7 +131,7 @@ if( NOT WIN32 )
             COMMAND
                 ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
                 ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
-                sh -c "${DIRTOTEST}/bam-load -o out.sra --threads=2 test.sam"
+                sh -c "${BAM_LOAD} -o out.sra --threads=2 test.sam"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_FewerThan3Threads PROPERTIES FIXTURES_REQUIRED BamTest WILL_FAIL TRUE )
@@ -134,7 +140,7 @@ if( NOT WIN32 )
             COMMAND
                 ${CMAKE_COMMAND} -E env NCBI_SETTINGS=/
                 ${CMAKE_COMMAND} -E env VDB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}
-                sh -c "${DIRTOTEST}/bam-load -o out.sra --threads=N test.sam"
+                sh -c "${BAM_LOAD} -o out.sra --threads=N test.sam"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
     set_tests_properties( Test_BamLoader_ThreadsBad PROPERTIES FIXTURES_REQUIRED BamTest WILL_FAIL TRUE )

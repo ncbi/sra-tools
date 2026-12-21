@@ -22,40 +22,39 @@
 #
 # ===========================================================================
 
-# this is where test executables will be created
-# to access tools themselves, use ${BINDIR}
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${TESTBINDIR} )
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${TESTBINDIR_DEBUG} )
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${TESTBINDIR_RELEASE} )
-
-ToolsRequired(general-loader kdbmeta)
-
-GenerateExecutableWithDefs( test-general-loader "test-general-loader;testsource" "" "..;${CMAKE_CURRENT_SOURCE_DIR}" "general-writer;kapp;ktst;loader;${COMMON_LIBS_WRITE}" )
-
-add_dependencies ( test-general-loader general-writer gw-dumper )
-
-make_directory( ${CMAKE_CURRENT_SOURCE_DIR}/db )
-make_directory( ${CMAKE_CURRENT_SOURCE_DIR}/input )
-make_directory( ${CMAKE_CURRENT_SOURCE_DIR}/actual )
-
-#white box tests
-add_test ( NAME GeneralLoaderWhiteBox
-           COMMAND ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test-general-loader
-           WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-         )
-
-# command line tests
-add_executable ( makeinputs
-    makeinputs
-    testsource
-)
-target_link_libraries ( makeinputs
-    general-writer
-    ncbi-vdb-static
-)
-
 if ( NOT WIN32)
+
+    GenerateExecutableWithDefs( test-general-loader "test-general-loader;testsource" "" "${CMAKE_SOURCE_DIR}/tools/loaders/general-loader;${CMAKE_CURRENT_SOURCE_DIR}" "general-writer;kapp;ktst;loader;${COMMON_LIBS_WRITE}" )
+    add_dependencies ( test-general-loader general-writer gw-dumper )
+
+    make_directory( ${CMAKE_CURRENT_SOURCE_DIR}/db )
+    make_directory( ${CMAKE_CURRENT_SOURCE_DIR}/input )
+    make_directory( ${CMAKE_CURRENT_SOURCE_DIR}/actual )
+
+    #white box tests
+    add_test ( NAME GeneralLoaderWhiteBox
+               COMMAND ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test-general-loader
+               WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+             )
+
+    # command line tests
+    add_executable ( makeinputs
+        makeinputs
+        testsource
+    )
+    target_link_libraries ( makeinputs
+        general-writer
+        ncbi-vdb-static
+    )
+
+    set ( GENERAL_LOADER  ${DIRTOTEST}/general-loader )
+    TestHelpAndVersion( ${GENERAL_LOADER} )
+
+    # other standard options
+    add_test ( NAME Test_general-loader-Standard COMMAND ${EXECANDGREP} "echo '' | ${GENERAL_LOADER} -L debug" "debug: general-loader: " )
+
     #TODO: simplify
+    ToolsRequired(general-loader kdbmeta)
     set ( CMD sh runtestcase.sh "${DIRTOTEST} ${DIRTOTEST}/vdb-dump db" ${CMAKE_CURRENT_SOURCE_DIR} )
 
     file( WRITE ${CMAKE_CURRENT_SOURCE_DIR}/actual/t.mkfg

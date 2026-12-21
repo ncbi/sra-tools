@@ -35,6 +35,6 @@ add_subdirectory(diagnose)
 add_subdirectory(schema)
 add_subdirectory(search)
 
-if( NOT WIN32 )
+if( BUILD_TOOLS_LOADERS )
 	add_subdirectory(general-writer)
 endif()

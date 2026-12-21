@@ -142,11 +142,21 @@ if( SINGLE_CONFIG )
         # command line tests
         #
 
+        ToolsRequired( sharq general-loader kdbmeta )
+
+        set ( SHARQ  ${DIRTOTEST}/sharq )
+
+        TestHelpAndVersion( ${SHARQ} "Print this help message and exit" )
+
+        # other standard options
+        add_test ( NAME Test_sharq-Standard
+        COMMAND ${EXECANDGREP} "${SHARQ} --log-level trace ${CMAKE_CURRENT_SOURCE_DIR}/input/001.R1.fastq --debug" "\\[debug\\] parsing time:" )
+
         macro(SharqTestImpl TestName Result TestParams SharqBinary CaseId)
             add_test(
                 NAME Test_${TestName}
                 COMMAND
-                    "./runtestcase.sh" "${BINDIR}" ${SharqBinary} "." "${CaseId}" "${Result}" "0" "--debug" "--no-timestamp" "${TestParams}"
+                    "./runtestcase.sh" "${DIRTOTEST}" ${SharqBinary} "." "${CaseId}" "${Result}" "0" "--debug" "--no-timestamp" "${TestParams}"
                 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             )
         endmacro()
@@ -220,7 +230,7 @@ if( SINGLE_CONFIG )
         macro(SharqTestWithTelemetryImpl TestName Result TestParams SharqBinary CaseId)
         add_test( NAME Test_${TestName}
             COMMAND
-                "./runtestcase.sh" "${BINDIR}" ${SharqBinary} "." "${CaseId}" "${Result}" "1" "--debug" "--no-timestamp" "${TestParams}"
+                "./runtestcase.sh" "${DIRTOTEST}" ${SharqBinary} "." "${CaseId}" "${Result}" "1" "--debug" "--no-timestamp" "${TestParams}"
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         )
         endmacro()
@@ -247,7 +257,7 @@ if( SINGLE_CONFIG )
             add_test(
                 NAME Test_${TestName}
                 COMMAND
-                    "./runtestcase-error.sh" "${BINDIR}" "sharq" "." "${CaseId}" "${Result}" "${SearchFor}" "--debug" "--no-timestamp" "${TestParams}"
+                    "./runtestcase-error.sh" "${DIRTOTEST}" "sharq" "." "${CaseId}" "${Result}" "${SearchFor}" "--debug" "--no-timestamp" "${TestParams}"
                 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             )
         endmacro()
@@ -312,18 +322,17 @@ if( SINGLE_CONFIG )
         macro(SharqTestFromStdin TestName SharqBinary InputFile LoadParams)
             add_test( NAME Test_${TestName}
                 COMMAND
-                    "./runtestcase-stdin.sh" "${BINDIR}" ${SharqBinary} "." "${TestName}" 0 "${InputFile}" "--digest" "${LoadParams}"
+                    "./runtestcase-stdin.sh" "${DIRTOTEST}" ${SharqBinary} "." "${TestName}" 0 "${InputFile}" "--digest" "${LoadParams}"
                 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             )
         endmacro()
         SharqTestFromStdin(017.stdin sharq ${IN}001.R1.fastq "" )
 
         # testing metadata
-        ToolsRequired( sharq general-loader kdbmeta )
         macro(SharqTestWithMetadata TestName LoadParams MetaParams)
             add_test( NAME Test_${TestName}
                 COMMAND
-                    "./runtestcase-meta.sh" "${BINDIR}/sharq" "${BINDIR}/general-loader" "${BINDIR}/kdbmeta" "." "${TestName}" "${LoadParams}" "${MetaParams}"
+                    "./runtestcase-meta.sh" "${SHARQ}" "${DIRTOTEST}/general-loader" "${DIRTOTEST}/kdbmeta" "." "${TestName}" "${LoadParams}" "${MetaParams}"
                 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             )
         endmacro()

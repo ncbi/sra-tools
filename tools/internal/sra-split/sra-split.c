@@ -28,10 +28,18 @@
 #include <klib/out.h>
 #endif
 
+#ifndef _h_kfs_directory_
+#include "kfs/directory.h"
+#endif
+
+#ifndef _h_vdb_manager_
+#include "vdb/manager.h"
+#endif
+
 #include <kapp/main.h>
 
-#include "tool.h"
 #include "err_msg.h"
+#include "splitter.h"
 
 #define OPTION_SRC "src"
 #define OPTION_DST "dst"
@@ -111,11 +119,20 @@ MAIN_DECL( argc, argv )
     } else {
         const char * src = get_str_option( args, OPTION_SRC );
         const char * dst = get_str_option( args, OPTION_DST );
-        p_tool_t tool;
-        rc = make_tool( &tool, src, dst );
-        if ( 0 == rc ) {
-            rc = run_tool( tool, true );
-            destroy_tool( tool );
+        KDirectory * dir;
+        rc_t rc = KDirectoryNativeDir( &dir );
+        if ( 0 != rc ) {
+            ErrMsg( "KDirectoryNativeDir() -> %R", rc );
+        } else {
+            VDBManager * mgr;
+            rc = VDBManagerMakeUpdate( &mgr, dir );
+            KDirectoryRelease( dir );
+            if ( 0 != rc ) {
+                ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
+            } else {
+                rc = perform_split( mgr, src, dst ); /* splitter.c */
+            }
+            VDBManagerRelease( mgr );
         }
         ArgsWhack ( args );
     }

@@ -24,18 +24,17 @@
  *
  */
 
-#ifndef _h_tool_
-#define _h_tool_
+#ifndef _h_history_
+#define _h_history_
 
-#ifndef _h_klib_rc_
-#include <klib/rc.h>
+#ifndef _h_vdb_manager_
+#include "vdb/manager.h"
 #endif
 
-struct tool_t;
-typedef struct tool_t* p_tool_t;
+#include "slice.h"
 
-rc_t make_tool( p_tool_t * tool, const char * src, const char * dst );
-rc_t run_tool( p_tool_t tool, bool serial );
-rc_t destroy_tool( p_tool_t tool );
+rc_t enter_history_entry( VDBManager * mgr,
+                          const char * src,
+                          const p_disposition_counts_t counts );
 
 #endif

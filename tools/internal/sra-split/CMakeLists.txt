@@ -24,10 +24,10 @@
 
 set( SRC
 	sra-split
-	tool
 	splitter
 	reader
 	writer
+	history
 	err_msg
 )
 

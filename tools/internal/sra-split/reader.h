@@ -27,40 +27,23 @@
 #ifndef _h_reader_
 #define _h_reader_
 
+#include "slice.h"
+
 #ifndef _h_vdb_manager_
 #include <vdb/manager.h>
 #endif
 
-struct parallel_reader_t;
-typedef struct parallel_reader_t* p_parallel_reader_t;
+#ifndef _h_vdb_table_
+#include <vdb/table.h>
+#endif
 
-rc_t make_parallel_reader( p_parallel_reader_t *self, VDBManager * mgr, const char * src );
-rc_t destroy_parallel_reader( p_parallel_reader_t self );
-bool parallel_reader_done( p_parallel_reader_t self );
-rc_t parallel_reader_get_quality( p_parallel_reader_t self, uint8_t ** data, uint32_t * len );
-rc_t parallel_reader_get_filter( p_parallel_reader_t self, uint8_t ** data, uint32_t * len );
-int64_t parallel_reader_get_row_id( p_parallel_reader_t self );
-void parallel_reader_next( p_parallel_reader_t self );
+struct reader_t;
+typedef struct reader_t* p_reader_t;
 
-/***************************************************************************/
-
-struct serial_reader_t;
-typedef struct serial_reader_t* p_serial_reader_t;
-
-rc_t make_serial_reader( p_serial_reader_t *self, VDBManager * mgr, const char * src );
-rc_t destroy_serial_reader( p_serial_reader_t self );
-
-/***************************************************************************/
-
-struct col_reader_t;
-typedef struct col_reader_t* p_col_reader_t;
-
-rc_t make_col_reader( p_col_reader_t * self, p_serial_reader_t sr, const char * column );
-rc_t destroy_col_reader( p_col_reader_t self );
-bool col_reader_done( p_col_reader_t self );
-rc_t col_reader_get( p_col_reader_t self, uint8_t ** data, uint32_t * len );
-int64_t col_reader_get_row_id( p_col_reader_t self );
-void col_reader_next( p_col_reader_t self );
-
+rc_t make_reader( p_reader_t * self, VDBManager * mgr, const char * src, int col_count, ... );
+rc_t destroy_reader( const p_reader_t self );
+rc_t reader_range( p_reader_t self, uint32_t col_idx, p_row_range_t range );
+rc_t reader_get_u8( const p_reader_t self, uint32_t col_idx, int64_t row_id, p_u8_slice_t slice );
+rc_t reader_get_u32( const p_reader_t self, uint32_t col_idx, int64_t row_id, p_u32_slice_t slice );
 
 #endif

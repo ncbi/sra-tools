@@ -25,6 +25,9 @@
 
 DIRTOTEST="${1}"
 CASE="${2}"
+shift
+shift
+EXTRA="${@}"
 
 DIFF="diff -b"
 if [ "$(uname -s)" = "Linux" ] ; then
@@ -63,22 +66,27 @@ test -f "${REF}" || curl --silent --output "CM000682.1" "${REF}"
 
 mkdir -p actual
 
-"${DIRTOTEST}/bam-load" \
+"${DIRTOTEST}"/bam-load \
     --errorReport actual/report.raw.json \
     --output actual/out.sra \
     --config analysis.bam.cfg \
     --log-level err \
     $@ || { echo "bam-load ${CASE} failed"; exit 1; }
 
-# remove what we expect to vary
+if [ "${EXTRA}" == "CHECK-SECONDARY" ] ; then
+    "${DIRTOTEST}"/vdb-dump actual/out.sra -T SEC >actual/sec.vdbdump
+    ${DIFF} actual/sec.vdbdump "expected/${CASE}.sec.vdbdump" || \
+    { echo "actual/sec.vdbdump and expected/${CASE}.sec.vdbdump differ!"; exit 1; }
+fi
+
+# Check if jq is available
 which jq >/dev/null
 if [ $? -eq 0 ]; then
-
+    # remove what we expect to vary
     jq 'del(.validator.version, .generatedAt)' actual/report.raw.json > actual/report.json
 
     ${DIFF} actual/report.json "expected/${CASE}.json" || \
-    { echo "the files actual/report.json and expected/${CASE}.json differ!"; exit 1; }
-
+    { echo "actual/report.json and expected/${CASE}.json differ!"; exit 1; }
 else
     echo "Skipped"
 fi

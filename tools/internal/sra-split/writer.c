@@ -26,7 +26,13 @@
 
 #include "writer.h"
 #include "err_msg.h"
+#include "kfs/directory.h"
+#include "kfs/file.h"
 #include "slice.h"
+
+#ifndef _h_klib_printf_
+#include <klib/printf.h>
+#endif
 
 #ifndef _h_vdb_schema_
 #include <vdb/schema.h>
@@ -284,3 +290,60 @@ rc_t writer_close_row( p_writer_t self, int64_t row_id ) {
 }
 
 /***************************************************************************/
+
+typedef struct report_t {
+    KFile * f;
+    uint64_t pos;
+} report_t;
+
+rc_t make_report( p_report_t *self, KDirectory * dir, const char * path ) {
+    rc_t rc = 0;
+    p_report_t o = calloc( 1, sizeof( *o ) );
+    if ( NULL == o ) {
+        rc = RC( rcExe, rcNoTarg, rcAllocating, rcMemory, rcExhausted );
+    } else {
+        rc = KDirectoryCreateFile( dir, &( o -> f ), false, 0664, kcmInit, path );
+        if ( 0 != rc ) {
+            ErrMsg( "KDirectoryCreateFile( '%s' ) -> %R", path, rc );
+        }
+    }
+    if ( 0 == rc ) {
+        *self = o;
+    } else {
+        *self = NULL;
+        destroy_report( o );
+    }
+    return rc;
+}
+
+rc_t destroy_report( p_report_t self ) {
+    rc_t rc = 0;
+    if ( NULL != self ) {
+        rc = KFileRelease( self -> f );
+        if ( 0 != rc ) {
+            ErrMsg( "KFileRelease() -> %R", rc );
+        }
+        free( self );
+    }
+    return rc;
+}
+
+rc_t write_report( p_report_t self, const char * fmt, ... ) {
+    rc_t rc = 0;
+    if ( NULL != self && NULL != fmt ) {
+        char buffer[ 4096 ];
+        size_t num_writ1, num_writ2;
+
+        va_list list;
+        va_start( list, fmt );
+        rc = string_vprintf( buffer, sizeof buffer, &num_writ1, fmt, list );
+        if ( 0 == rc ) {
+            rc = KFileWriteAll( self -> f, self -> pos, buffer, num_writ1, &num_writ2 );
+            if ( 0 == rc ) {
+                self -> pos += num_writ2;
+            }
+        }
+        va_end( list );
+    }
+    return rc;
+}

@@ -10,6 +10,7 @@ ORG_QUALITY="qual.org"
 CACHE_QUALITY="qual.cached"
 ORG_FILTER="filter.org"
 CACHE_FILTER="filter.cached"
+REPORT_FILE="report.txt"
 
 make clean
 make
@@ -28,7 +29,7 @@ printf "done\n\n"
 
 #perform the sra-split...
 printf "start running $TOOL \n"
-$TOOL --src ./$SRC_UNKAR --dst $DST_DIR
+$TOOL --src ./$SRC_UNKAR --dst $DST_DIR --rep $REPORT_FILE
 printf "done\n\n"
 
 #convert output ( vdb-cache-file ) into single file

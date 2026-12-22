@@ -31,7 +31,15 @@
 #include "vdb/manager.h"
 #endif
 
-rc_t perform_split( VDBManager * mgr, const char * src, const char * dst );
-rc_t perform_test( VDBManager * mgr, const char * src, const char * dst );
+#ifndef _h_kfs_file_
+#include "kfs/file.h"
+#endif
+
+#include "writer.h"
+
+rc_t perform_split( VDBManager * mgr,
+                    const char * src,
+                    const char * dst,
+                    p_report_t report );
 
 #endif

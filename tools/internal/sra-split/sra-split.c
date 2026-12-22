@@ -39,19 +39,24 @@
 #include <kapp/main.h>
 
 #include "err_msg.h"
+#include "writer.h"
 #include "splitter.h"
 
 #define OPTION_SRC "src"
 #define OPTION_DST "dst"
+#define OPTION_REP "rep"
 #define ALIAS_SRC "s"
 #define ALIAS_DST "d"
+#define ALIAS_REP "r"
 
 static const char * src_usage[] = { "accession to copy from", NULL };
 static const char * dst_usage[] = { "new database to copy into", NULL };
+static const char * rep_usage[] = { "file to report activity into", NULL };
 
 OptDef MyOptions[] = {
     { OPTION_SRC, ALIAS_SRC, NULL, src_usage, 1, true, true },
-    { OPTION_DST, ALIAS_DST, NULL, dst_usage, 1, true, true }
+    { OPTION_DST, ALIAS_DST, NULL, dst_usage, 1, true, true },
+    { OPTION_REP, ALIAS_REP, NULL, rep_usage, 1, true, false }
 };
 
 const char UsageDefaultName[] = "sra-split";
@@ -61,7 +66,7 @@ rc_t CC UsageSummary ( const char * progname ) {
         "Summary: Copies the columns Quality and Read-Filter into new database.\n"
         "\n"
         "Usage:\n"
-        "  %s <src_path> <dst_path> [options]\n"
+        "  %s --src <src_path> --dst <dst_path> [--rep <report-file>]\n"
         "\n", progname );
 }
 
@@ -119,20 +124,28 @@ MAIN_DECL( argc, argv )
     } else {
         const char * src = get_str_option( args, OPTION_SRC );
         const char * dst = get_str_option( args, OPTION_DST );
+        const char * rep = get_str_option( args, OPTION_REP );
         KDirectory * dir;
         rc_t rc = KDirectoryNativeDir( &dir );
         if ( 0 != rc ) {
             ErrMsg( "KDirectoryNativeDir() -> %R", rc );
         } else {
+            p_report_t report = NULL;
+            if ( NULL != rep ) {
+                rc = make_report( &report, dir, rep );
+            }
             VDBManager * mgr;
             rc = VDBManagerMakeUpdate( &mgr, dir );
             KDirectoryRelease( dir );
             if ( 0 != rc ) {
                 ErrMsg( "VDBManagerMakeUpdate() -> %R", rc );
             } else {
-                rc = perform_split( mgr, src, dst ); /* splitter.c */
+                rc = perform_split( mgr, src, dst, report ); /* splitter.c */
             }
             VDBManagerRelease( mgr );
+            if ( NULL != rep ) {
+                destroy_report( report );
+            }
         }
         ArgsWhack ( args );
     }

@@ -275,9 +275,24 @@ static rc_t slice_quality( p_row_t row, uint32_t read_id, p_u8_slice_t dst ) {
     return rc;
 }
 
+static void report_status( p_report_t report,
+                      int64_t row_id,
+                      uint32_t read_id,
+                      ReadStatus status,
+                      p_u8_slice_t slice ) {
+    if ( NULL != report ) {
+        write_report( report, "#%lu.%u|%u|", row_id, read_id, status );
+        for ( uint32_t i = 0; i < slice -> len; ++i ) {
+            write_report( report, "%02u,", slice -> data[ i ] );
+        }
+        write_report( report, "\n" );
+    }
+}
+
 static rc_t copy_loop( p_reader_t reader,
                        p_writer_t writer,
-                       p_disposition_counts_t counts ) {
+                       p_disposition_counts_t counts,
+                       p_report_t report ) {
     row_range_t row_range;
     u8_slice_t sliced_qual;
     row_t row;
@@ -308,6 +323,7 @@ static rc_t copy_loop( p_reader_t reader,
                         if ( status != keep ) {
                             filter = SRA_READ_FILTER_REJECT;
                             counts -> total_changes ++;
+                            report_status( report, row.row_id, read_id, status, &sliced_qual );
                         }
                     }
                     updateCounts( status, row . read_len . data [ read_id ], counts );
@@ -335,14 +351,15 @@ static rc_t copy_loop( p_reader_t reader,
 static rc_t copy_quality_and_filter( VDBManager * mgr,
                                      const char * src,
                                      const char * dst,
-                                     p_disposition_counts_t counts ) {
+                                     p_disposition_counts_t counts,
+                                     p_report_t report ) {
     p_reader_t reader;
     rc_t rc = make_reader( &reader, mgr, src, 5, "QUALITY", "READ_FILTER", "READ_START", "READ_LEN", "READ_TYPE" );
     if ( 0 == rc ) {
         p_writer_t writer;
         rc = make_writer( &writer, mgr, dst, 3, "QUALITY_CACHE", "READ_FILTER_CACHE", "TMP_FILTER" );
         if ( 0 == rc ) {
-            rc = copy_loop( reader, writer, counts );
+            rc = copy_loop( reader, writer, counts, report );
             destroy_writer( writer );
         }
         destroy_reader( reader );
@@ -386,10 +403,13 @@ static rc_t rewrite_filter( VDBManager * mgr, const char * src, const char * dst
     return rc;
 }
 
-rc_t perform_split( VDBManager * mgr, const char * src, const char * dst ) {
+rc_t perform_split( VDBManager * mgr,
+                    const char * src,
+                    const char * dst,
+                    p_report_t report ) {
     disposition_counts_t counts;
     clearCounts( &counts );
-    rc_t rc = copy_quality_and_filter( mgr, src, dst, &counts );
+    rc_t rc = copy_quality_and_filter( mgr, src, dst, &counts, report );
     if ( 0 == rc ) {
         /* remove QUALITY from src - to 'delight' it */
         rc = remove_column( mgr, src, "QUALITY", "ORIGINAL_QUALITY" );
@@ -408,44 +428,3 @@ rc_t perform_split( VDBManager * mgr, const char * src, const char * dst ) {
     }
     return rc;
 }
-
-/***************************************************************************/
-
-static void print_slice( const char * name, p_u8_slice_t slice ) {
-    KOutMsg( "%s[%u]:", name, slice -> len );
-    for ( uint32_t i = 0; i < slice -> len; ++i ) {
-        KOutMsg( "0x%02X|%02u-", slice -> data[ i ], slice -> data[ i ] );
-    }
-    KOutMsg( "\n" );
-}
-
-static rc_t test_loop( p_reader_t reader ) {
-    row_range_t row_range;
-    uint64_t n = 0;
-    int64_t row_id;
-    u8_slice_t qual;
-
-    rc_t rc = reader_range( reader, 0, &row_range );
-    if ( 0 != rc ) { return rc; }
-    row_id = row_range .start;
-    while ( 0 == rc && n < 10 ) {
-        rc = reader_get_u8( reader, 0, row_id, &qual );
-        print_slice( "Q", &qual );
-        if ( 0 == rc ) {
-            n++;
-            row_id++;
-        }
-    }
-    return rc;
-}
-
-rc_t perform_test( VDBManager * mgr, const char * src, const char * dst ) {
-    p_reader_t reader;
-    rc_t rc = make_reader( &reader, mgr, src, 1, "QUALITY" );
-    if ( 0 == rc ) {
-        rc = test_loop( reader );
-        destroy_reader( reader );
-    }
-    return rc;
-}
-

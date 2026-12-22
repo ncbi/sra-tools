@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.1",
+  "reportType": "SRA Validation Report",
+  "reportId": "",
+  "validator": {
+    "name": "bam-load"
+  },
+  "submission": {
+    "submissionId": "",
+    "status": "SUCCESS"
+  },
+  "submissionSummary": {
+    "filesProcessed": 1,
+    "filesPassed": 1,
+    "filesFailed": 0,
+    "totalReadsExamined": 1935,
+    "readsPassingValidation": 1935,
+    "readsFailingValidation": 0,
+    "readSuccessRatePercent": 100,
+    "totalBasePairsExamined": 89259,
+    "passingBasePairs": 89259,
+    "failingBasePairs": 0,
+    "basePairSuccessRatePercent": 100,
+    "totalValidationErrors": 0,
+    "uniqueErrorTypes": 0
+  },
+  "submissionQualityMetrics": {
+    "filesProcessed": 1,
+    "filesPassed": 1,
+    "filesFailed": 0,
+    "totalReadsExamined": 1935,
+    "readsPassingValidation": 1935,
+    "readsFailingValidation": 0,
+    "readSuccessRatePercent": 100,
+    "totalBasePairsExamined": 89259,
+    "passingBasePairs": 89259,
+    "failingBasePairs": 0,
+    "basePairSuccessRatePercent": 100,
+    "totalValidationErrors": 0,
+    "uniqueErrorTypes": 0,
+    "errorDistribution": []
+  },
+  "fileSummary": [
+    {
+      "filename": "VDB-6447/VDB-6447.sam",
+      "fileFormat": "SAM",
+      "status": "SUCCESS",
+      "errorCount": 0,
+      "warningCount": 0,
+      "failedReads": 0,
+      "totalReadsExamined": 1935
+    }
+  ],
+  "files": [
+    {
+      "filename": "VDB-6447/VDB-6447.sam",
+      "fileFormat": "SAM",
+      "status": "SUCCESS",
+      "qualityMetrics": {
+        "fileSizeBytes": 299096,
+        "validationCoveragePercent": 100,
+        "processingCompleted": true,
+        "totalReadsExamined": 1935,
+        "readsPassingValidation": 1935,
+        "readsFailingValidation": 0,
+        "readSuccessRatePercent": 100,
+        "totalBasePairsExamined": 89259,
+        "passingBasePairs": 89259,
+        "failingBasePairs": 0,
+        "basePairSuccessRatePercent": 100,
+        "totalValidationErrors": 0,
+        "uniqueErrorTypes": 0,
+        "errorDistribution": []
+      },
+      "issues": [],
+      "errorReadSamples": {
+        "sampleLimit": 1,
+        "sampleStrategy": "first_reads_with_detected_errors",
+        "sampledReadCount": 0,
+        "reads": []
+      }
+    }
+  ]
+}

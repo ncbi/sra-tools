@@ -300,7 +300,7 @@ struct ParamDefinitions_Common {
 
             char buffer[64];
             ::memset(buffer, 0, sizeof(buffer));
-            std::snprintf(buffer, sizeof(buffer), "0x%016llx (1 << %2d)", def.bitMask, shift);
+            std::snprintf(buffer, sizeof(buffer), "0x%016" PRIx64 " (1 << %2d)", def.bitMask, shift);
 
             out << tool << '\t'
                 << sratools::Version::currentString << '\t'
